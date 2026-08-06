@@ -4,16 +4,16 @@ import com.dotartmod.network.GenerateMapPacket;
 import com.dotartmod.network.PlaceBlocksPacket;
 import com.dotartmod.util.BlockPalette;
 import com.dotartmod.util.DitheringEngine;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.util.Mth;
-import net.minecraft.client.Minecraft;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -28,7 +28,7 @@ public class DotArtScreen extends Screen {
     private EditBox pathEdit;
     private AbstractSliderButton sizeSlider;
     private int artSize = 32;
-    private ResourceLocation[][] blockGrid;
+    private Identifier[][] blockGrid;
     private int[][] colorPreview;
 
     private static final int MIN_SIZE = 16;
@@ -147,7 +147,7 @@ public class DotArtScreen extends Screen {
 
             DitheringEngine.applyFloydSteinberg(scaled);
 
-            this.blockGrid = new ResourceLocation[artSize][artSize];
+            this.blockGrid = new Identifier[artSize][artSize];
             this.colorPreview = new int[artSize][artSize];
 
             for (int y = 0; y < artSize; y++) {
@@ -185,16 +185,27 @@ public class DotArtScreen extends Screen {
             return;
         }
 
-        List<Pair<net.minecraft.core.BlockPos, ResourceLocation>> allBlocks = new ArrayList<>();
-        net.minecraft.core.BlockPos startPos = this.minecraft.player.blockPosition()
-                .relative(this.minecraft.player.getDirection(), 5);
+        List<Pair<net.minecraft.core.BlockPos, Identifier>> allBlocks = new ArrayList<>();
+        // プレイヤーの足元Yを底辺の基準にする(正面5ブロック先の地形の高低差の影響を受けないように)
+        net.minecraft.core.BlockPos playerPos = this.minecraft.player.blockPosition();
+        net.minecraft.core.BlockPos startPos = playerPos.relative(this.minecraft.player.getDirection(), 5);
 
         for (int y = 0; y < artSize; y++) {
             for (int x = 0; x < artSize; x++) {
                 net.minecraft.core.BlockPos pos;
 
                 if (placementMode == PlacementMode.WALL) {
-                    pos = startPos.offset(x, artSize - 1 - y, 0);
+                    // WALL: プレイヤー正面に垂直な壁を生成
+                    // プレイヤーの足元(地面)を底辺とし、そこから上方向に積み上げる
+                    // 正面5ブロック先の地形の高低差の影響を受けないよう、
+                    // Y座標はプレイヤー足元を基準に明示的に設定する
+                    int yOffset = artSize - 1 - y;
+                    pos = new net.minecraft.core.BlockPos(
+                            startPos.getX()
+                                    + this.minecraft.player.getDirection().getClockWise().getStepX() * (x - artSize / 2),
+                            playerPos.getY() + yOffset,
+                            startPos.getZ()
+                                    + this.minecraft.player.getDirection().getClockWise().getStepZ() * (x - artSize / 2));
                 } else {
                     pos = startPos.offset(x, 0, 0).relative(this.minecraft.player.getDirection(), y);
                 }
@@ -213,12 +224,12 @@ public class DotArtScreen extends Screen {
             int batchSize = 200;
             for (int i = 0; i < allBlocks.size(); i += batchSize) {
                 int end = Math.min(i + batchSize, allBlocks.size());
-                List<Pair<net.minecraft.core.BlockPos, ResourceLocation>> subList = new ArrayList<>(
+                List<Pair<net.minecraft.core.BlockPos, Identifier>> subList = new ArrayList<>(
                         allBlocks.subList(i, end));
 
-                if (Minecraft.getInstance().getConnection() != null) {
-                    Minecraft.getInstance().getConnection()
-                            .send(new PlaceBlocksPacket(subList, useBackgroundColor, backgroundColor));
+                if (this.minecraft.getConnection() != null) {
+                    ClientPacketDistributor.sendToServer(
+                            new PlaceBlocksPacket(subList, useBackgroundColor, backgroundColor));
                 }
             }
             this.onClose();
@@ -236,7 +247,7 @@ public class DotArtScreen extends Screen {
         // ★ 修正：背景色ONのとき、背景色に最も近いブロックのマップカラーを事前に取得
         byte bgColorByte = 0;
         if (useBackgroundColor) {
-            ResourceLocation bgBlock = BlockPalette.getNearestBlock(backgroundColor);
+            Identifier bgBlock = BlockPalette.getNearestBlock(backgroundColor);
             if (bgBlock != null) {
                 bgColorByte = getMapColorFromBlock(bgBlock);
                 System.out.println("[DotArt] Background block: " + bgBlock + " → mapColor: " + bgColorByte);
@@ -249,17 +260,14 @@ public class DotArtScreen extends Screen {
             for (int x = 0; x < 128; x++) {
                 int srcX = x * artSize / 128;
                 int srcY = y * artSize / 128;
-                ResourceLocation blockId = blockGrid[srcY][srcX];
+                Identifier blockId = blockGrid[srcY][srcX];
 
                 byte color;
                 if (blockId != null) {
-                    // 不透明ピクセル：ブロックのマップカラーを使用
                     color = getMapColorFromBlock(blockId);
                 } else if (useBackgroundColor) {
-                    // ★ 透明ピクセル＋背景色ON：背景色のマップカラーを使用
                     color = bgColorByte;
                 } else {
-                    // 透明ピクセル＋背景色OFF：透明（0）
                     color = 0;
                 }
 
@@ -269,16 +277,15 @@ public class DotArtScreen extends Screen {
 
         System.out.println("[DotArt] Sending GenerateMapPacket to server");
 
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.getConnection() != null) {
-            mc.getConnection().send(new GenerateMapPacket(colors));
+        if (this.minecraft.getConnection() != null) {
+            ClientPacketDistributor.sendToServer(new GenerateMapPacket(colors));
         }
 
         this.onClose();
     }
 
-    private byte getMapColorFromBlock(ResourceLocation blockId) {
-        var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(blockId);
+    private byte getMapColorFromBlock(Identifier blockId) {
+        var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(blockId);
         if (block == null)
             return 0;
         try {
@@ -291,9 +298,17 @@ public class DotArtScreen extends Screen {
         }
     }
 
+    // ---- 描画 (NeoForge 26.x: extractRenderState) ----
+
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTick) {
+        gfx.fill(0, 0, this.width, this.height, 0xC0101018);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
+        this.extractBackground(gfx, mouseX, mouseY, delta);
+
         if (colorPreview != null) {
             int startX = this.width / 2 - (artSize / 2);
             int startY = 160;
@@ -302,13 +317,13 @@ public class DotArtScreen extends Screen {
             for (int y = 0; y < artSize; y++) {
                 for (int x = 0; x < artSize; x++) {
                     if (useBackgroundColor) {
-                        guiGraphics.fill(
+                        gfx.fill(
                                 startX + x * previewScale, startY + y * previewScale,
                                 startX + (x + 1) * previewScale, startY + (y + 1) * previewScale,
                                 backgroundColor);
                     }
                     if (colorPreview[y][x] != 0) {
-                        guiGraphics.fill(
+                        gfx.fill(
                                 startX + x * previewScale, startY + y * previewScale,
                                 startX + (x + 1) * previewScale, startY + (y + 1) * previewScale,
                                 colorPreview[y][x]);
@@ -316,8 +331,10 @@ public class DotArtScreen extends Screen {
                 }
             }
 
-            guiGraphics.drawCenteredString(this.font, "プレビュー表示中", this.width / 2, startY + artSize + 5, 0x00FF00);
+            gfx.centeredText(this.font, "プレビュー表示中", this.width / 2, startY + artSize + 5, 0x00FF00);
         }
+
+        super.extractRenderState(gfx, mouseX, mouseY, delta);
     }
 
     @Override

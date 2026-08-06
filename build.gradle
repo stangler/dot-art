@@ -1,46 +1,51 @@
 plugins {
     id 'java'
-    id 'net.neoforged.moddev' version '2.0.78'
+    id 'net.neoforged.gradle.userdev' version '7.1.38'
 }
 
-version   = project.mod_version
-group     = project.mod_group_id
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+}
 
 base {
-    archivesName = project.mod_id
+    archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
 
-neoForge {
-    version = project.neoforge_version
-
-    runs {
-        client {
-            client()
-        }
-        server {
-            server()
-            programArgument '--nogui'
-        }
+runs {
+    configureEach {
+        systemProperty 'neoforge.logging.markers', 'REGISTRIES'
+        systemProperty 'neoforge.logging.console.level', 'debug'
+        modSource project.sourceSets.main
     }
 
-    mods {
-        "${project.mod_id}" {
-            sourceSet sourceSets.main
-        }
+    client {
+        systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+    }
+
+    server {
+        systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+        argument '--nogui'
     }
 }
 
 dependencies {
+    implementation "net.neoforged:neoforge:${neoforge_version}"
 }
 
 tasks.withType(ProcessResources).configureEach {
     var replaceProperties = [
         minecraft_version      : minecraft_version,
         minecraft_version_range: minecraft_version_range,
-        neo_version            : neoforge_version,
-        neo_version_range      : neo_version_range,
+        neoforge_version       : neoforge_version,
+        neoforge_version_range : neoforge_version_range,
         loader_version_range   : loader_version_range,
         mod_id                 : mod_id,
         mod_name               : mod_name,

@@ -1,7 +1,7 @@
 package com.dotartmod.client;
 
 import com.dotartmod.network.PlaceBlocksPacket;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -37,7 +37,7 @@ public class ClientPlaceQueue {
 
         PlaceBlocksPacket packet = queue.poll();
         if (packet != null) {
-            PacketDistributor.sendToServer(packet);
+            ClientPacketDistributor.sendToServer(packet);
             lastSendTime = now;
         }
     }
