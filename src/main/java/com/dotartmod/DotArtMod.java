@@ -3,6 +3,7 @@ package com.dotartmod;
 import com.dotartmod.item.DotArtWandItem;
 import com.dotartmod.network.ModNetwork;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
@@ -26,11 +27,8 @@ public class DotArtMod {
     public DotArtMod(IEventBus modEventBus) {
         ITEMS.register(modEventBus);
 
-        // ネットワーク登録イベントを購読
         modEventBus.addListener(this::registerNetwork);
 
-        // プレイヤー ログイン時にワンドを付与（初回ワールド参加でインベントリに入れる）
-        // PlayerLoggedInEvent はゲームイベントなので NeoForge.EVENT_BUS に登録する
         NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
     }
 
@@ -43,15 +41,15 @@ public class DotArtMod {
             return;
         }
 
-        // 既にワンドを所持している場合は付与しない（重複防止）
         if (player.getInventory().contains(new ItemStack(DOT_ART_WAND.get()))) {
             return;
         }
 
-        // インベントリに空きがない場合はドロップさせる
         ItemStack wand = new ItemStack(DOT_ART_WAND.get());
         if (!player.getInventory().add(wand)) {
-            player.drop(wand, false);
+            ItemEntity itemEntity = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), wand);
+            itemEntity.setPickUpDelay(0);
+            player.level().addFreshEntity(itemEntity);
         }
     }
 }

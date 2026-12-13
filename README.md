@@ -1,6 +1,6 @@
 # 🎮 DotArt Mod
 
-### Minecraft Java Edition 26.1.2 × NeoForge 26.1.2.84
+### Minecraft Java Edition 26.4 × NeoForge 26.4.0.25-beta
 
 画像ファイルを指定するだけで、マイクラの世界に
 **高品質なブロックドットアートを自動生成・設置**できるModです。
@@ -36,8 +36,8 @@
 |項目|バージョン|
 |---|---|
 |Java|25 以上|
-|Minecraft|26.1.2|
-|NeoForge|26.1.2.84|
+|Minecraft|26.4|
+|NeoForge|26.4.0.25-beta|
 
 ---
 

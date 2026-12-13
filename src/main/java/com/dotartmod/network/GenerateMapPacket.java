@@ -6,6 +6,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -45,7 +46,6 @@ public record GenerateMapPacket(byte[] colors) implements CustomPacketPayload {
                 return;
             }
 
-            // ★ リフレクションでlockedをtrueに設定
             try {
                 var field = MapItemSavedData.class.getDeclaredField("locked");
                 field.setAccessible(true);
@@ -62,7 +62,9 @@ public record GenerateMapPacket(byte[] colors) implements CustomPacketPayload {
             System.out.println("[DotArt][Server] colors written successfully");
 
             if (!player.getInventory().add(mapStack)) {
-                player.drop(mapStack, false);
+                ItemEntity itemEntity = new ItemEntity(level, player.getX(), player.getY(), player.getZ(), mapStack);
+                itemEntity.setPickUpDelay(0);
+                level.addFreshEntity(itemEntity);
                 System.out.println("[DotArt][Server] Inventory full, dropped to world");
             } else {
                 System.out.println("[DotArt][Server] Map added to inventory successfully!");

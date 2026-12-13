@@ -12,7 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import javax.imageio.ImageIO;
@@ -67,7 +66,7 @@ public class DotArtScreen extends Screen {
 
             @Override
             protected void applyValue() {
-                artSize = Mth.clamp((int) (this.value * (MAX_SIZE - MIN_SIZE) + MIN_SIZE), MIN_SIZE, MAX_SIZE);
+                artSize = Math.clamp((int) (this.value * (MAX_SIZE - MIN_SIZE) + MIN_SIZE), MIN_SIZE, MAX_SIZE);
             }
         };
         this.addRenderableWidget(this.sizeSlider);
@@ -186,7 +185,6 @@ public class DotArtScreen extends Screen {
         }
 
         List<Pair<net.minecraft.core.BlockPos, Identifier>> allBlocks = new ArrayList<>();
-        // プレイヤーの足元Yを底辺の基準にする(正面5ブロック先の地形の高低差の影響を受けないように)
         net.minecraft.core.BlockPos playerPos = this.minecraft.player.blockPosition();
         net.minecraft.core.BlockPos startPos = playerPos.relative(this.minecraft.player.getDirection(), 5);
 
@@ -195,10 +193,6 @@ public class DotArtScreen extends Screen {
                 net.minecraft.core.BlockPos pos;
 
                 if (placementMode == PlacementMode.WALL) {
-                    // WALL: プレイヤー正面に垂直な壁を生成
-                    // プレイヤーの足元(地面)を底辺とし、そこから上方向に積み上げる
-                    // 正面5ブロック先の地形の高低差の影響を受けないよう、
-                    // Y座標はプレイヤー足元を基準に明示的に設定する
                     int yOffset = artSize - 1 - y;
                     pos = new net.minecraft.core.BlockPos(
                             startPos.getX()
@@ -244,7 +238,6 @@ public class DotArtScreen extends Screen {
             return;
         }
 
-        // ★ 修正：背景色ONのとき、背景色に最も近いブロックのマップカラーを事前に取得
         byte bgColorByte = 0;
         if (useBackgroundColor) {
             Identifier bgBlock = BlockPalette.getNearestBlock(backgroundColor);
@@ -292,22 +285,22 @@ public class DotArtScreen extends Screen {
             int colorId = block.defaultMapColor().id;
             if (colorId == 0)
                 return 0;
-            return (byte) (colorId * 4 + 2); // シェード2＝通常の明るさ
+            return (byte) (colorId * 4 + 2);
         } catch (Exception e) {
             return 0;
         }
     }
 
-    // ---- 描画 (NeoForge 26.x: extractRenderState) ----
-
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor gfx) {
         gfx.fill(0, 0, this.width, this.height, 0xC0101018);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx, int mouseX, int mouseY, float delta) {
-        this.extractBackground(gfx, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor gfx) {
+        this.extractBackground(gfx);
+
+        super.extractRenderState(gfx);
 
         if (colorPreview != null) {
             int startX = this.width / 2 - (artSize / 2);
@@ -333,8 +326,6 @@ public class DotArtScreen extends Screen {
 
             gfx.centeredText(this.font, "プレビュー表示中", this.width / 2, startY + artSize + 5, 0x00FF00);
         }
-
-        super.extractRenderState(gfx, mouseX, mouseY, delta);
     }
 
     @Override
