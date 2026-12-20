@@ -1,0 +1,1195 @@
+===== build.gradle =====
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+neoForge {
+    version = neoforge_version
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+        }
+        server {
+            server()
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        dotartmod {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neoforge_version}"
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+        minecraft_version      : minecraft_version,
+        minecraft_version_range: minecraft_version_range,
+        neoforge_version       : neoforge_version,
+        neoforge_version_range : neoforge_version_range,
+        loader_version_range   : loader_version_range,
+        mod_id                 : mod_id,
+        mod_name               : mod_name,
+        mod_license            : mod_license,
+        mod_version            : mod_version,
+        mod_authors            : mod_authors,
+        mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+===== gradle.properties =====
+org.gradle.jvmargs=-Xmx4G
+org.gradle.daemon=false
+org.gradle.parallel=false
+
+minecraft_version=26.4
+minecraft_version_range=[26.4,)
+neoforge_version=26.4.0.25-beta
+neoforge_version_range=[26.4,)
+loader_version_range=[1,)
+
+mod_id=dotartmod
+mod_name=DotArt Mod
+mod_license=MIT
+mod_version=1.0.0
+mod_group_id=com.dotartmod
+mod_authors=DotArtMod
+mod_description=画像をアップロードしてマイクラにドットアートを自動生成するMod。小学生でも使えるかんたん操作！
+
+===== settings.gradle =====
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+}
+
+rootProject.name = 'dotartmod'
+
+===== gradle\wrapper\gradle-wrapper.properties =====
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.2.1-bin.zip
+networkTimeout=10000
+retries=0
+retryBackOffMs=500
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+===== .gitignore =====
+# Gradle
+.gradle/
+build/
+out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# NeoForge 生成ファイル
+runs/
+.cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NeoForge runClient output
+run/
+
+
+===== src\main\java\com\dotartmod\DotArtMod.java =====
+package com.dotartmod;
+
+import com.dotartmod.item.DotArtWandItem;
+import com.dotartmod.network.ModNetwork;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@Mod("dotartmod")
+public class DotArtMod {
+
+    public static final String MODID = "dotartmod";
+
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+
+    public static final DeferredItem<Item> DOT_ART_WAND = ITEMS.registerItem("dot_art_wand",
+            props -> new DotArtWandItem(props.stacksTo(1)));
+
+    public DotArtMod(IEventBus modEventBus) {
+        ITEMS.register(modEventBus);
+
+        modEventBus.addListener(this::registerNetwork);
+
+        NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
+    }
+
+    private void registerNetwork(final RegisterPayloadHandlersEvent event) {
+        ModNetwork.register(event);
+    }
+
+    private void onPlayerLoggedIn(final PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+
+        if (player.getInventory().contains(new ItemStack(DOT_ART_WAND.get()))) {
+            return;
+        }
+
+        ItemStack wand = new ItemStack(DOT_ART_WAND.get());
+        if (!player.getInventory().add(wand)) {
+            ItemEntity itemEntity = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), wand);
+            itemEntity.setPickUpDelay(0);
+            player.level().addFreshEntity(itemEntity);
+        }
+    }
+}
+
+===== src\main\java\com\dotartmod\client\ClientPlaceQueue.java =====
+package com.dotartmod.client;
+
+import com.dotartmod.network.PlaceBlocksPacket;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Queue;
+
+public class ClientPlaceQueue {
+
+    private final Queue<PlaceBlocksPacket> queue = new ArrayDeque<>();
+    private long lastSendTime = 0L;
+    private final long intervalMs;
+
+    public ClientPlaceQueue() {
+        this(50);
+    }
+
+    public ClientPlaceQueue(long intervalMs) {
+        this.intervalMs = intervalMs;
+    }
+
+    public void enqueue(List<PlaceBlocksPacket> packets) {
+        queue.addAll(packets);
+    }
+
+    public void tick() {
+        if (queue.isEmpty()) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (now - lastSendTime < intervalMs) {
+            return;
+        }
+
+        PlaceBlocksPacket packet = queue.poll();
+        if (packet != null) {
+            ClientPacketDistributor.sendToServer(packet);
+            lastSendTime = now;
+        }
+    }
+
+    public boolean isFinished() {
+        return queue.isEmpty();
+    }
+
+    public void cancel() {
+        queue.clear();
+    }
+}
+
+
+===== src\main\java\com\dotartmod\client\screen\DotArtScreen.java =====
+package com.dotartmod.client.screen;
+
+import com.dotartmod.network.GenerateMapPacket;
+import com.dotartmod.network.PlaceBlocksPacket;
+import com.dotartmod.util.BlockPalette;
+import com.dotartmod.util.DitheringEngine;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import com.mojang.datafixers.util.Pair;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+
+import javax.imageio.ImageIO;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.geom.AffineTransform;
+import java.awt.image.AffineTransformOp;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+public class DotArtScreen extends Screen {
+    private EditBox pathEdit;
+    private AbstractSliderButton sizeSlider;
+    private int artSize = 32;
+    private Identifier[][] blockGrid;
+    private int[][] colorPreview;
+    private BufferedImage sourceImage;
+    private int gridW;
+    private int gridH;
+
+    private static final int MIN_SIZE = 16;
+    private static final int MAX_SIZE = 128;
+
+    private enum PlacementMode {
+        WALL, FLOOR, MAP
+    }
+
+    private static PlacementMode placementMode = PlacementMode.WALL;
+
+    private Button modeToggleButton;
+
+    private boolean useBackgroundColor = true;
+    private Button backgroundToggleButton;
+
+    private int backgroundColor = 0xFF808080;
+    private Button backgroundColorButton;
+
+    public DotArtScreen() {
+        super(Component.translatable("gui.dotartmod.title"));
+    }
+
+    @Override
+    protected void init() {
+        this.pathEdit = new EditBox(this.font, this.width / 2 - 100, 30, 200, 20, Component.translatable("gui.dotartmod.image_path"));
+        this.pathEdit.setMaxLength(512);
+        this.addRenderableWidget(this.pathEdit);
+
+        this.sizeSlider = new AbstractSliderButton(this.width / 2 - 100, 55, 200, 20,
+                Component.translatable("gui.dotartmod.size", artSize), (double) (artSize - MIN_SIZE) / (MAX_SIZE - MIN_SIZE)) {
+            @Override
+            protected void updateMessage() {
+                this.setMessage(Component.translatable("gui.dotartmod.size", artSize));
+            }
+
+            @Override
+            protected void applyValue() {
+                artSize = Math.clamp((int) (this.value * (MAX_SIZE - MIN_SIZE) + MIN_SIZE), MIN_SIZE, MAX_SIZE);
+                if (sourceImage != null) {
+                    processSourceImage();
+                }
+            }
+        };
+        this.addRenderableWidget(this.sizeSlider);
+
+        this.addRenderableWidget(Button.builder(Component.translatable("gui.dotartmod.load_preview"), button -> {
+            System.out.println("[DotArt] Load button clicked");
+            loadAndProcess(pathEdit.getValue());
+        }).bounds(this.width / 2 - 100, 80, 200, 20).build());
+
+        this.addRenderableWidget(Button.builder(Component.translatable("gui.dotartmod.place"), button -> {
+            System.out.println("[DotArt] Start placement clicked");
+            System.out.println("[DotArt] blockGrid = " + (blockGrid != null));
+            sendPlacementPackets();
+        }).bounds(this.width / 2 - 100, 105, 200, 20).build());
+
+        this.modeToggleButton = Button.builder(
+                Component.translatable("gui.dotartmod.mode", placementMode.name()),
+                btn -> {
+                    placementMode = switch (placementMode) {
+                        case WALL -> PlacementMode.FLOOR;
+                        case FLOOR -> PlacementMode.MAP;
+                        case MAP -> PlacementMode.WALL;
+                    };
+                    btn.setMessage(Component.translatable("gui.dotartmod.mode", placementMode.name()));
+                })
+                .pos(this.width / 2 - 100, 130)
+                .size(100, 20)
+                .build();
+        this.addRenderableWidget(modeToggleButton);
+
+        this.backgroundToggleButton = Button.builder(
+                Component.translatable("gui.dotartmod.background", Component.translatable(useBackgroundColor ? "gui.dotartmod.on" : "gui.dotartmod.off")),
+                btn -> {
+                    useBackgroundColor = !useBackgroundColor;
+                    btn.setMessage(Component.translatable("gui.dotartmod.background", Component.translatable(useBackgroundColor ? "gui.dotartmod.on" : "gui.dotartmod.off")));
+                })
+                .pos(this.width / 2 + 5, 130)
+                .size(95, 20)
+                .build();
+        this.addRenderableWidget(backgroundToggleButton);
+
+        this.backgroundColorButton = Button.builder(
+                Component.translatable("gui.dotartmod.background_color"),
+                btn -> {
+                    if (backgroundColor == 0xFF808080) {
+                        backgroundColor = 0xFF000000;
+                    } else if (backgroundColor == 0xFF000000) {
+                        backgroundColor = 0xFFFFFFFF;
+                    } else {
+                        backgroundColor = 0xFF808080;
+                    }
+                })
+                .pos(this.width / 2 - 100, 155)
+                .size(200, 20)
+                .build();
+        this.addRenderableWidget(backgroundColorButton);
+    }
+
+    private void loadAndProcess(String path) {
+        try {
+            File file = new File(path);
+            if (!file.exists()) {
+                System.out.println("[DotArt] File not found");
+                return;
+            }
+
+            BufferedImage original = ImageIO.read(file);
+            if (original == null) {
+                System.out.println("[DotArt] Image load failed");
+                return;
+            }
+
+            this.sourceImage = original;
+            processSourceImage();
+
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void processSourceImage() {
+        if (this.sourceImage == null) {
+            return;
+        }
+
+        int w = this.sourceImage.getWidth();
+        int h = this.sourceImage.getHeight();
+
+        if (w >= h) {
+            this.gridW = artSize;
+            this.gridH = Math.max(1, (int) Math.round(artSize * (double) h / w));
+        } else {
+            this.gridH = artSize;
+            this.gridW = Math.max(1, (int) Math.round(artSize * (double) w / h));
+        }
+
+        AffineTransform at = AffineTransform.getScaleInstance((double) gridW / w, (double) gridH / h);
+        AffineTransformOp op = new AffineTransformOp(at, new java.awt.RenderingHints(
+                java.awt.RenderingHints.KEY_INTERPOLATION,
+                java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC));
+        BufferedImage scaled = op.filter(this.sourceImage, new BufferedImage(gridW, gridH, BufferedImage.TYPE_INT_ARGB));
+
+        DitheringEngine.applyFloydSteinberg(scaled);
+
+        this.blockGrid = new Identifier[gridH][gridW];
+        this.colorPreview = new int[gridH][gridW];
+
+        for (int y = 0; y < gridH; y++) {
+            for (int x = 0; x < gridW; x++) {
+                int rgb = scaled.getRGB(x, y);
+                if (((rgb >> 24) & 0xFF) >= 128) {
+                    this.blockGrid[y][x] = BlockPalette.getNearestBlock(rgb);
+                    this.colorPreview[y][x] = rgb;
+                } else {
+                    this.blockGrid[y][x] = null;
+                    this.colorPreview[y][x] = 0;
+                }
+            }
+        }
+
+        System.out.println("[DotArt] Image processed successfully");
+    }
+
+    private void sendPlacementPackets() {
+        System.out.println("[DotArt] sendPlacementPackets called");
+        System.out.println("[DotArt] placementMode = " + placementMode);
+
+        if (placementMode == PlacementMode.MAP) {
+            System.out.println("[DotArt] MAP mode branch entered");
+            generateMapArt();
+            return;
+        }
+
+        if (blockGrid == null) {
+            System.out.println("[DotArt] blockGrid is null, abort");
+            return;
+        }
+
+        List<Pair<net.minecraft.core.BlockPos, Identifier>> allBlocks = new ArrayList<>();
+        net.minecraft.core.BlockPos playerPos = this.minecraft.player.blockPosition();
+        net.minecraft.core.BlockPos startPos = playerPos.relative(this.minecraft.player.getDirection(), 5);
+
+        for (int y = 0; y < gridH; y++) {
+            for (int x = 0; x < gridW; x++) {
+                net.minecraft.core.BlockPos pos;
+
+                if (placementMode == PlacementMode.WALL) {
+                    int yOffset = gridH - 1 - y;
+                    pos = new net.minecraft.core.BlockPos(
+                            startPos.getX()
+                                    + this.minecraft.player.getDirection().getClockWise().getStepX() * (x - gridW / 2),
+                            playerPos.getY() + yOffset,
+                            startPos.getZ()
+                                    + this.minecraft.player.getDirection().getClockWise().getStepZ() * (x - gridW / 2));
+                } else {
+                    pos = startPos.offset(x, 0, 0).relative(this.minecraft.player.getDirection(), y);
+                }
+
+                if (useBackgroundColor) {
+                    allBlocks.add(Pair.of(pos, null));
+                }
+
+                if (blockGrid[y][x] != null) {
+                    allBlocks.add(Pair.of(pos, blockGrid[y][x]));
+                }
+            }
+        }
+
+        if (!allBlocks.isEmpty()) {
+            int batchSize = 200;
+            for (int i = 0; i < allBlocks.size(); i += batchSize) {
+                int end = Math.min(i + batchSize, allBlocks.size());
+                List<Pair<net.minecraft.core.BlockPos, Identifier>> subList = new ArrayList<>(
+                        allBlocks.subList(i, end));
+
+                if (this.minecraft.getConnection() != null) {
+                    ClientPacketDistributor.sendToServer(
+                            new PlaceBlocksPacket(subList, useBackgroundColor, backgroundColor));
+                }
+            }
+            this.onClose();
+        }
+    }
+
+    private void generateMapArt() {
+        System.out.println("[DotArt] generateMapArt called");
+
+        if (blockGrid == null) {
+            System.out.println("[DotArt] generateMapArt aborted: blockGrid is null");
+            return;
+        }
+
+        byte bgColorByte = 0;
+        if (useBackgroundColor) {
+            Identifier bgBlock = BlockPalette.getNearestBlock(backgroundColor);
+            if (bgBlock != null) {
+                bgColorByte = getMapColorFromBlock(bgBlock);
+                System.out.println("[DotArt] Background block: " + bgBlock + " → mapColor: " + bgColorByte);
+            }
+        }
+
+        byte[] colors = new byte[128 * 128];
+        int ox = (128 - gridW) / 2;
+        int oy = (128 - gridH) / 2;
+
+        for (int y = 0; y < 128; y++) {
+            for (int x = 0; x < 128; x++) {
+                int gx = x - ox;
+                int gy = y - oy;
+                byte color;
+                if (gx >= 0 && gx < gridW && gy >= 0 && gy < gridH) {
+                    Identifier blockId = blockGrid[gy][gx];
+                    if (blockId != null) {
+                        color = getMapColorFromBlock(blockId);
+                    } else if (useBackgroundColor) {
+                        color = bgColorByte;
+                    } else {
+                        color = 0;
+                    }
+                } else {
+                    color = useBackgroundColor ? bgColorByte : 0;
+                }
+                colors[x + y * 128] = color;
+            }
+        }
+
+        System.out.println("[DotArt] Sending GenerateMapPacket to server");
+
+        if (this.minecraft.getConnection() != null) {
+            ClientPacketDistributor.sendToServer(new GenerateMapPacket(colors));
+        }
+
+        this.onClose();
+    }
+
+    private byte getMapColorFromBlock(Identifier blockId) {
+        var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(blockId);
+        if (block == null)
+            return 0;
+        try {
+            int colorId = block.defaultMapColor().id;
+            if (colorId == 0)
+                return 0;
+            return (byte) (colorId * 4 + 2);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor gfx) {
+        gfx.fill(0, 0, this.width, this.height, 0xC0101018);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor gfx) {
+        this.extractBackground(gfx);
+
+        super.extractRenderState(gfx);
+
+        if (colorPreview != null) {
+            int startY = 160;
+            int previewScale = Math.max(1, Math.min((this.width - 20) / gridW, (this.height - startY - 30) / gridH));
+            int startX = this.width / 2 - gridW * previewScale / 2;
+
+            for (int y = 0; y < gridH; y++) {
+                for (int x = 0; x < gridW; x++) {
+                    if (useBackgroundColor) {
+                        gfx.fill(
+                                startX + x * previewScale, startY + y * previewScale,
+                                startX + (x + 1) * previewScale, startY + (y + 1) * previewScale,
+                                backgroundColor);
+                    }
+                    if (colorPreview[y][x] != 0) {
+                        gfx.fill(
+                                startX + x * previewScale, startY + y * previewScale,
+                                startX + (x + 1) * previewScale, startY + (y + 1) * previewScale,
+                                colorPreview[y][x]);
+                    }
+                }
+            }
+
+            gfx.centeredText(this.font, Component.translatable("gui.dotartmod.previewing").getString(), this.width / 2, startY + gridH * previewScale + 5, 0x00FF00);
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
+
+===== src\main\java\com\dotartmod\item\DotArtWandItem.java =====
+package com.dotartmod.item;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.Level;
+
+import java.util.function.Consumer;
+
+public class DotArtWandItem extends Item {
+
+    public DotArtWandItem(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (level.isClientSide()) {
+            openGui();
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    private void openGui() {
+        if (Minecraft.getInstance().gui.screen() instanceof com.dotartmod.client.screen.DotArtScreen) {
+            return;
+        }
+
+        Minecraft.getInstance().setScreenAndShow(new com.dotartmod.client.screen.DotArtScreen());
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("tooltip.dotartmod.dot_art_wand.1"));
+        tooltip.accept(Component.translatable("tooltip.dotartmod.dot_art_wand.2"));
+        tooltip.accept(Component.translatable("tooltip.dotartmod.dot_art_wand.3"));
+    }
+}
+
+===== src\main\java\com\dotartmod\network\GenerateMapPacket.java =====
+package com.dotartmod.network;
+
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+public record GenerateMapPacket(byte[] colors) implements CustomPacketPayload {
+
+    public static final Identifier ID = Identifier.fromNamespaceAndPath("dotartmod", "generate_map");
+    public static final Type<GenerateMapPacket> TYPE = new Type<>(ID);
+
+    public static final StreamCodec<FriendlyByteBuf, GenerateMapPacket> CODEC = StreamCodec.of(
+            (buf, pkt) -> buf.writeByteArray(pkt.colors()),
+            buf -> new GenerateMapPacket(buf.readByteArray()));
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handle(GenerateMapPacket packet, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            ServerPlayer player = (ServerPlayer) ctx.player();
+            ServerLevel level = (ServerLevel) player.level();
+
+            System.out.println("[DotArt][Server] GenerateMapPacket received");
+
+            ItemStack mapStack = net.minecraft.world.item.MapItem.create(
+                    level,
+                    player.getBlockX(),
+                    player.getBlockZ(),
+                    (byte) 0,
+                    false,
+                    false);
+
+            MapItemSavedData mapData = net.minecraft.world.item.MapItem.getSavedData(mapStack, level);
+            if (mapData == null) {
+                System.out.println("[DotArt][Server] ERROR: mapData is null!");
+                return;
+            }
+
+            try {
+                var field = MapItemSavedData.class.getDeclaredField("locked");
+                field.setAccessible(true);
+                field.set(mapData, true);
+                System.out.println("[DotArt][Server] locked = true (via reflection)");
+            } catch (Exception e) {
+                System.out.println("[DotArt][Server] Could not lock map: " + e.getMessage());
+            }
+
+            byte[] colors = packet.colors();
+            System.arraycopy(colors, 0, mapData.colors, 0, Math.min(colors.length, mapData.colors.length));
+            mapData.setDirty(true);
+
+            System.out.println("[DotArt][Server] colors written successfully");
+
+            if (!player.getInventory().add(mapStack)) {
+                ItemEntity itemEntity = new ItemEntity(level, player.getX(), player.getY(), player.getZ(), mapStack);
+                itemEntity.setPickUpDelay(0);
+                level.addFreshEntity(itemEntity);
+                System.out.println("[DotArt][Server] Inventory full, dropped to world");
+            } else {
+                System.out.println("[DotArt][Server] Map added to inventory successfully!");
+            }
+        });
+    }
+}
+
+===== src\main\java\com\dotartmod\network\ModNetwork.java =====
+package com.dotartmod.network;
+
+import com.dotartmod.server.ServerPlaceHandler;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+public class ModNetwork {
+
+    public static void register(final RegisterPayloadHandlersEvent event) {
+        final PayloadRegistrar registrar = event.registrar("1.0.0");
+
+        // PlaceBlocksPacket の登録
+        registrar.playToServer(
+                PlaceBlocksPacket.TYPE,
+                PlaceBlocksPacket.STREAM_CODEC,
+                (packet, ctx) -> ServerPlaceHandler.handlePlaceBlocks(packet, ctx));
+
+        // GenerateMapPacket の登録 ← 追加
+        registrar.playToServer(
+                GenerateMapPacket.TYPE,
+                GenerateMapPacket.CODEC,
+                GenerateMapPacket::handle);
+    }
+}
+
+===== src\main\java\com\dotartmod\network\PlaceBlocksPacket.java =====
+package com.dotartmod.network;
+
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public record PlaceBlocksPacket(
+        List<Pair<BlockPos, Identifier>> entries,
+        boolean sendBackgroundBlocks,
+        int backgroundColor) implements CustomPacketPayload {
+
+    public static final Type<PlaceBlocksPacket> TYPE = new Type<>(
+            Identifier.fromNamespaceAndPath("dotartmod", "place_blocks"));
+
+    public static final StreamCodec<FriendlyByteBuf, PlaceBlocksPacket> STREAM_CODEC = StreamCodec.of(
+            PlaceBlocksPacket::encode,
+            PlaceBlocksPacket::decode);
+
+    @Override
+    public Type<PlaceBlocksPacket> type() {
+        return TYPE;
+    }
+
+    private static void encode(FriendlyByteBuf buf, PlaceBlocksPacket packet) {
+        // entries のサイズを書き込む
+        buf.writeInt(packet.entries().size());
+
+        for (Pair<BlockPos, Identifier> entry : packet.entries()) {
+            BlockPos pos = entry.getFirst();
+            Identifier blockId = entry.getSecond();
+
+            // BlockPos が null の場合はスキップ
+            if (pos == null) {
+                continue;
+            }
+
+            // BlockPos を書き込む
+            buf.writeBlockPos(pos);
+
+            // Identifier が null の場合は空文字を書き込む
+            if (blockId == null) {
+                buf.writeUtf("");
+            } else {
+                buf.writeUtf(blockId.toString());
+            }
+        }
+
+        // sendBackgroundBlocks と backgroundColor を書き込む
+        buf.writeBoolean(packet.sendBackgroundBlocks());
+        buf.writeInt(packet.backgroundColor());
+    }
+
+    private static PlaceBlocksPacket decode(FriendlyByteBuf buf) {
+        int size = buf.readInt();
+        List<Pair<BlockPos, Identifier>> entries = new ArrayList<>(size);
+
+        for (int i = 0; i < size; i++) {
+            BlockPos pos = buf.readBlockPos();
+            String blockIdStr = buf.readUtf();
+
+            Identifier blockId = null;
+            if (!blockIdStr.isEmpty()) {
+                blockId = Identifier.parse(blockIdStr);
+            }
+
+            entries.add(Pair.of(pos, blockId));
+        }
+
+        boolean sendBackgroundBlocks = buf.readBoolean();
+        int backgroundColor = buf.readInt();
+
+        return new PlaceBlocksPacket(entries, sendBackgroundBlocks, backgroundColor);
+    }
+}
+
+===== src\main\java\com\dotartmod\server\ServerPlaceHandler.java =====
+package com.dotartmod.server;
+
+import com.dotartmod.network.PlaceBlocksPacket;
+import com.dotartmod.util.BackgroundPalette;
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+public class ServerPlaceHandler {
+
+    public static void handlePlaceBlocks(PlaceBlocksPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            // Player を ServerPlayer にキャスト
+            ServerPlayer player = (ServerPlayer) context.player();
+            if (player == null)
+                return;
+
+            Level level = player.level();
+            if (!level.isLoaded(player.blockPosition()))
+                return;
+
+            for (Pair<BlockPos, Identifier> entry : packet.entries()) {
+                BlockPos pos = entry.getFirst();
+                Identifier blockId = entry.getSecond();
+
+                // 背景ブロックを送信しない場合は null ブロックをスキップ
+                if (!packet.sendBackgroundBlocks() && blockId == null) {
+                    continue;
+                }
+
+                // 背景ブロックの場合は backgroundColor からブロックを決定
+                if (blockId == null && packet.sendBackgroundBlocks()) {
+                    blockId = BackgroundPalette.getBackgroundBlock(packet.backgroundColor());
+                }
+
+                // ブロックが null の場合はスキップ（通常はここには来ないはず）
+                if (blockId == null) {
+                    continue;
+                }
+
+                // クライアントが送信する pos は絶対座標なのでそのまま使用する
+                BlockPos targetPos = new BlockPos(pos.getX(), pos.getY(), pos.getZ());
+
+                // ブロックの設置ロジック
+                var blockRef = BuiltInRegistries.BLOCK.getValue(blockId);
+                if (blockRef == null) {
+                    // ブロックが登録されていない場合はスキップ
+                    continue;
+                }
+
+                BlockState state = blockRef.defaultBlockState();
+                if (level.setBlock(targetPos, state, Block.UPDATE_ALL)) {
+                    // ブロック設置成功
+                }
+            }
+        });
+    }
+}
+
+===== src\main\java\com\dotartmod\util\BackgroundPalette.java =====
+package com.dotartmod.util;
+
+import net.minecraft.resources.Identifier;
+
+/**
+ * 背景色と対応するブロックを管理するクラス
+ */
+public class BackgroundPalette {
+
+    /**
+     * 背景色（ARGB）から対応するブロックの Identifier を返す
+     *
+     * @param backgroundColor ARGB形式の色（例: 0xFF808080）
+     * @return 対応するブロックの Identifier
+     */
+    public static Identifier getBackgroundBlock(int backgroundColor) {
+        // 例: グレー → 灰色羊毛、黒 → 黒色羊毛、白 → 白色羊毛
+        if (backgroundColor == 0xFF000000) {
+            return Identifier.fromNamespaceAndPath("minecraft", "black_wool");
+        } else if (backgroundColor == 0xFFFFFFFF) {
+            return Identifier.fromNamespaceAndPath("minecraft", "white_wool");
+        } else {
+            // デフォルトは灰色羊毛
+            return Identifier.fromNamespaceAndPath("minecraft", "gray_wool");
+        }
+    }
+}
+
+===== src\main\java\com\dotartmod\util\BlockPalette.java =====
+package com.dotartmod.util;
+
+import net.minecraft.resources.Identifier;
+import java.util.HashMap;
+import java.util.Map;
+
+public class BlockPalette {
+    public static final Map<Integer, Identifier> BLOCK_COLORS = new HashMap<>();
+
+    static {
+        // Wool
+        BLOCK_COLORS.put(0xFFFFFFFF, Identifier.fromNamespaceAndPath("minecraft", "white_wool"));
+        BLOCK_COLORS.put(0xFFD97B33, Identifier.fromNamespaceAndPath("minecraft", "orange_wool"));
+        BLOCK_COLORS.put(0xFFB350BC, Identifier.fromNamespaceAndPath("minecraft", "magenta_wool"));
+        BLOCK_COLORS.put(0xFF6689D3, Identifier.fromNamespaceAndPath("minecraft", "light_blue_wool"));
+        BLOCK_COLORS.put(0xFFE6E644, Identifier.fromNamespaceAndPath("minecraft", "yellow_wool"));
+        BLOCK_COLORS.put(0xFF7FCC19, Identifier.fromNamespaceAndPath("minecraft", "lime_wool"));
+        BLOCK_COLORS.put(0xFFF27FA5, Identifier.fromNamespaceAndPath("minecraft", "pink_wool"));
+        BLOCK_COLORS.put(0xFF4C4C4C, Identifier.fromNamespaceAndPath("minecraft", "gray_wool"));
+        BLOCK_COLORS.put(0xFF999999, Identifier.fromNamespaceAndPath("minecraft", "light_gray_wool"));
+        BLOCK_COLORS.put(0xFF4C7F99, Identifier.fromNamespaceAndPath("minecraft", "cyan_wool"));
+        BLOCK_COLORS.put(0xFF7F3FB2, Identifier.fromNamespaceAndPath("minecraft", "purple_wool"));
+        BLOCK_COLORS.put(0xFF334CB2, Identifier.fromNamespaceAndPath("minecraft", "blue_wool"));
+        BLOCK_COLORS.put(0xFF664C33, Identifier.fromNamespaceAndPath("minecraft", "brown_wool"));
+        BLOCK_COLORS.put(0xFF667F33, Identifier.fromNamespaceAndPath("minecraft", "green_wool"));
+        BLOCK_COLORS.put(0xFF993333, Identifier.fromNamespaceAndPath("minecraft", "red_wool"));
+        BLOCK_COLORS.put(0xFF191919, Identifier.fromNamespaceAndPath("minecraft", "black_wool"));
+
+        // Concrete
+        BLOCK_COLORS.put(0xFFCFD5D6, Identifier.fromNamespaceAndPath("minecraft", "white_concrete"));
+        BLOCK_COLORS.put(0xFFE06101, Identifier.fromNamespaceAndPath("minecraft", "orange_concrete"));
+        BLOCK_COLORS.put(0xFFA9309F, Identifier.fromNamespaceAndPath("minecraft", "magenta_concrete"));
+        BLOCK_COLORS.put(0xFF2489C7, Identifier.fromNamespaceAndPath("minecraft", "light_blue_concrete"));
+        BLOCK_COLORS.put(0xFFF1AF15, Identifier.fromNamespaceAndPath("minecraft", "yellow_concrete"));
+        BLOCK_COLORS.put(0xFF5EA818, Identifier.fromNamespaceAndPath("minecraft", "lime_concrete"));
+        BLOCK_COLORS.put(0xFFD5658E, Identifier.fromNamespaceAndPath("minecraft", "pink_concrete"));
+        BLOCK_COLORS.put(0xFF373A3E, Identifier.fromNamespaceAndPath("minecraft", "gray_concrete"));
+        BLOCK_COLORS.put(0xFF7D7D73, Identifier.fromNamespaceAndPath("minecraft", "light_gray_concrete"));
+        BLOCK_COLORS.put(0xFF157788, Identifier.fromNamespaceAndPath("minecraft", "cyan_concrete"));
+        BLOCK_COLORS.put(0xFF641F9C, Identifier.fromNamespaceAndPath("minecraft", "purple_concrete"));
+        BLOCK_COLORS.put(0xFF2D2F8F, Identifier.fromNamespaceAndPath("minecraft", "blue_concrete"));
+        BLOCK_COLORS.put(0xFF603B1F, Identifier.fromNamespaceAndPath("minecraft", "brown_concrete"));
+        BLOCK_COLORS.put(0xFF495B24, Identifier.fromNamespaceAndPath("minecraft", "green_concrete"));
+        BLOCK_COLORS.put(0xFF8E2121, Identifier.fromNamespaceAndPath("minecraft", "red_concrete"));
+        BLOCK_COLORS.put(0xFF080A0F, Identifier.fromNamespaceAndPath("minecraft", "black_concrete"));
+    }
+
+    public static Identifier getNearestBlock(int color) {
+        Identifier nearest = null;
+        double minDistance = Double.MAX_VALUE;
+        for (Map.Entry<Integer, Identifier> entry : BLOCK_COLORS.entrySet()) {
+            double dist = getColorDistance(color, entry.getKey());
+            if (dist < minDistance) {
+                minDistance = dist;
+                nearest = entry.getValue();
+            }
+        }
+        return nearest;
+    }
+
+    public static int getNearestColor(int color) {
+        int nearestColor = 0xFFFFFFFF;
+        double minDistance = Double.MAX_VALUE;
+        for (int paletteColor : BLOCK_COLORS.keySet()) {
+            double dist = getColorDistance(color, paletteColor);
+            if (dist < minDistance) {
+                minDistance = dist;
+                nearestColor = paletteColor;
+            }
+        }
+        return 0xFF000000 | (nearestColor & 0x00FFFFFF);
+    }
+
+    private static double getColorDistance(int c1, int c2) {
+        int r1 = (c1 >> 16) & 0xFF;
+        int g1 = (c1 >> 8) & 0xFF;
+        int b1 = c1 & 0xFF;
+        int r2 = (c2 >> 16) & 0xFF;
+        int g2 = (c2 >> 8) & 0xFF;
+        int b2 = c2 & 0xFF;
+        return Math.sqrt(Math.pow(r1 - r2, 2) + Math.pow(g1 - g2, 2) + Math.pow(b1 - b2, 2));
+    }
+}
+
+===== src\main\java\com\dotartmod\util\DitheringEngine.java =====
+package com.dotartmod.util;
+
+import java.awt.image.BufferedImage;
+
+public class DitheringEngine {
+    public static void applyFloydSteinberg(BufferedImage img) {
+        int w = img.getWidth();
+        int h = img.getHeight();
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int oldRgb = img.getRGB(x, y);
+                if (((oldRgb >> 24) & 0xFF) < 128)
+                    continue;
+
+                int newRgb = BlockPalette.getNearestColor(oldRgb);
+                img.setRGB(x, y, (0xFF << 24) | (newRgb & 0x00FFFFFF));
+
+                int errR = ((oldRgb >> 16) & 0xFF) - ((newRgb >> 16) & 0xFF);
+                int errG = ((oldRgb >> 8) & 0xFF) - ((newRgb >> 8) & 0xFF);
+                int errB = (oldRgb & 0xFF) - (newRgb & 0xFF);
+
+                distributeError(img, x + 1, y, errR, errG, errB, 7 / 16f);
+                distributeError(img, x - 1, y + 1, errR, errG, errB, 3 / 16f);
+                distributeError(img, x, y + 1, errR, errG, errB, 5 / 16f);
+                distributeError(img, x + 1, y + 1, errR, errG, errB, 1 / 16f);
+            }
+        }
+    }
+
+    private static void distributeError(BufferedImage img, int x, int y, int errR, int errG, int errB, float factor) {
+        if (x < 0 || x >= img.getWidth() || y < 0 || y >= img.getHeight())
+            return;
+        int rgb = img.getRGB(x, y);
+        if (((rgb >> 24) & 0xFF) < 128)
+            return;
+
+        int r = Math.max(0, Math.min(255, ((rgb >> 16) & 0xFF) + (int) (errR * factor)));
+        int g = Math.max(0, Math.min(255, ((rgb >> 8) & 0xFF) + (int) (errG * factor)));
+        int b = Math.max(0, Math.min(255, (rgb & 0xFF) + (int) (errB * factor)));
+
+        img.setRGB(x, y, (0xFF << 24) | (r << 16) | (g << 8) | b);
+    }
+}
+
+===== src\main\resources\pack.mcmeta =====
+{
+    "pack": {
+        "description": "DotArt Mod Resources",
+        "pack_format": 15
+    }
+}
+
+
+===== src\main\resources\assets\dotartmod\items\dot_art_wand.json =====
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dotartmod:item/dot_art_wand"
+  }
+}
+
+===== src\main\resources\assets\dotartmod\lang\en_us.json =====
+{
+  "item.dotartmod.dot_art_wand": "Dot Art Wand",
+  "gui.dotartmod.title": "Dot Art Generator",
+  "gui.dotartmod.image_path": "Image path",
+  "gui.dotartmod.size": "Size: %s",
+  "gui.dotartmod.load_preview": "Load & Preview",
+  "gui.dotartmod.place": "Start Placement",
+  "gui.dotartmod.mode": "Mode: %s",
+  "gui.dotartmod.background": "Background: %s",
+  "gui.dotartmod.on": "ON",
+  "gui.dotartmod.off": "OFF",
+  "gui.dotartmod.background_color": "Select Background Color",
+  "gui.dotartmod.previewing": "Previewing",
+  "tooltip.dotartmod.dot_art_wand.1": "§aRight-click§r to open the Dot Art screen",
+  "tooltip.dotartmod.dot_art_wand.2": "§7Just pick an image and blocks are placed automatically!",
+  "tooltip.dotartmod.dot_art_wand.3": "§7Works in survival too"
+}
+
+===== src\main\resources\assets\dotartmod\lang\ja_jp.json =====
+{
+  "item.dotartmod.dot_art_wand": "ドットアートの杖",
+  "gui.dotartmod.title": "ドットアート生成",
+  "gui.dotartmod.image_path": "画像パス",
+  "gui.dotartmod.size": "サイズ: %s",
+  "gui.dotartmod.load_preview": "読み込み & プレビュー",
+  "gui.dotartmod.place": "設置開始",
+  "gui.dotartmod.mode": "Mode: %s",
+  "gui.dotartmod.background": "背景色: %s",
+  "gui.dotartmod.on": "ON",
+  "gui.dotartmod.off": "OFF",
+  "gui.dotartmod.background_color": "背景色選択",
+  "gui.dotartmod.previewing": "プレビュー表示中",
+  "tooltip.dotartmod.dot_art_wand.1": "§a右クリック§r でドットアート画面を開く",
+  "tooltip.dotartmod.dot_art_wand.2": "§7画像を選ぶだけで自動でブロックを設置！",
+  "tooltip.dotartmod.dot_art_wand.3": "§7サバイバルでも使えます"
+}
+
+===== src\main\resources\assets\dotartmod\models\item\dot_art_wand.json =====
+{
+  "parent": "item/handheld",
+  "textures": {
+    "layer0": "dotartmod:item/dot_art_wand"
+  }
+}
+
+
+===== src\main\resources\assets\dotartmod\textures\item\dot_art_wand.png =====
+�PNG
+
+   IHDR         ��a   CIDATx�c` ���\��:�&�r]@��[��(Ӝ���"�d�`�ji�H3�!N�fd�LJ�  K��or�    IEND�B`�
+
+===== src\main\resources\data\dotartmod\recipes\dot_art_wand.json =====
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "  G",
+    " S ",
+    "S  "
+  ],
+  "key": {
+    "G": { "item": "minecraft:gold_ingot" },
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": {
+    "id": "dotartmod:dot_art_wand",
+    "count": 1
+  }
+}
+
+
+===== src\main\resources\META-INF\neoforge.mods.toml =====
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+    modId="${mod_id}"
+    version="${mod_version}"
+    displayName="${mod_name}"
+    description='''${mod_description}'''
+    authors="${mod_authors}"
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="${neoforge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+
+

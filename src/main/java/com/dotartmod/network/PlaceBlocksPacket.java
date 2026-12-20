@@ -3,78 +3,76 @@ package com.dotartmod.network;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
-public record PlaceBlocksPacket(
-        List<Pair<BlockPos, Identifier>> entries,
-        boolean sendBackgroundBlocks,
-        int backgroundColor) implements CustomPacketPayload {
+public class PlaceBlocksPacket {
+    private final List<Pair<BlockPos, ResourceLocation>> entries;
+    private final boolean sendBackgroundBlocks;
+    private final int backgroundColor;
 
-    public static final Type<PlaceBlocksPacket> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath("dotartmod", "place_blocks"));
-
-    public static final StreamCodec<FriendlyByteBuf, PlaceBlocksPacket> STREAM_CODEC = StreamCodec.of(
-            PlaceBlocksPacket::encode,
-            PlaceBlocksPacket::decode);
-
-    @Override
-    public Type<PlaceBlocksPacket> type() {
-        return TYPE;
+    public PlaceBlocksPacket(List<Pair<BlockPos, ResourceLocation>> entries, boolean sendBackgroundBlocks, int backgroundColor) {
+        this.entries = entries;
+        this.sendBackgroundBlocks = sendBackgroundBlocks;
+        this.backgroundColor = backgroundColor;
     }
 
-    private static void encode(FriendlyByteBuf buf, PlaceBlocksPacket packet) {
-        // entries のサイズを書き込む
-        buf.writeInt(packet.entries().size());
+    public List<Pair<BlockPos, ResourceLocation>> entries() {
+        return entries;
+    }
 
-        for (Pair<BlockPos, Identifier> entry : packet.entries()) {
+    public boolean sendBackgroundBlocks() {
+        return sendBackgroundBlocks;
+    }
+
+    public int backgroundColor() {
+        return backgroundColor;
+    }
+
+    public static void encode(PlaceBlocksPacket packet, FriendlyByteBuf buf) {
+        buf.writeInt(packet.entries.size());
+        for (Pair<BlockPos, ResourceLocation> entry : packet.entries) {
             BlockPos pos = entry.getFirst();
-            Identifier blockId = entry.getSecond();
-
-            // BlockPos が null の場合はスキップ
+            ResourceLocation blockId = entry.getSecond();
             if (pos == null) {
                 continue;
             }
-
-            // BlockPos を書き込む
             buf.writeBlockPos(pos);
-
-            // Identifier が null の場合は空文字を書き込む
             if (blockId == null) {
                 buf.writeUtf("");
             } else {
                 buf.writeUtf(blockId.toString());
             }
         }
-
-        // sendBackgroundBlocks と backgroundColor を書き込む
-        buf.writeBoolean(packet.sendBackgroundBlocks());
-        buf.writeInt(packet.backgroundColor());
+        buf.writeBoolean(packet.sendBackgroundBlocks);
+        buf.writeInt(packet.backgroundColor);
     }
 
-    private static PlaceBlocksPacket decode(FriendlyByteBuf buf) {
+    public static PlaceBlocksPacket decode(FriendlyByteBuf buf) {
         int size = buf.readInt();
-        List<Pair<BlockPos, Identifier>> entries = new ArrayList<>(size);
-
+        List<Pair<BlockPos, ResourceLocation>> entries = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             BlockPos pos = buf.readBlockPos();
             String blockIdStr = buf.readUtf();
-
-            Identifier blockId = null;
+            ResourceLocation blockId = null;
             if (!blockIdStr.isEmpty()) {
-                blockId = Identifier.parse(blockIdStr);
+                blockId = new ResourceLocation(blockIdStr);
             }
-
             entries.add(Pair.of(pos, blockId));
         }
-
         boolean sendBackgroundBlocks = buf.readBoolean();
         int backgroundColor = buf.readInt();
-
         return new PlaceBlocksPacket(entries, sendBackgroundBlocks, backgroundColor);
+    }
+
+    public static void handle(PlaceBlocksPacket packet, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            com.dotartmod.server.ServerPlaceHandler.handlePlaceBlocks(packet, ctx.get());
+        });
+        ctx.get().setPacketHandled(true);
     }
 }

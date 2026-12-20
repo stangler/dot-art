@@ -1,21 +1,36 @@
 # Gradle
 .gradle/
 build/
-out/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
 
 # IDE
 .idea/
 *.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+bin/
 .vscode/
 *.code-workspace
 
-# NeoForge 生成ファイル
+# Minecraft / Forge
+run/
 runs/
 .cache/
+out/
 
 # OS
 .DS_Store
 Thumbs.db
 
-# NeoForge runClient output
-run/
+# Logs
+*.log
+logs/
+
+# Development artifacts
+net/
+build-log*.txt

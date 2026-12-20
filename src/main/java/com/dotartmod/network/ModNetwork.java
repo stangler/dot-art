@@ -1,24 +1,44 @@
 package com.dotartmod.network;
 
-import com.dotartmod.server.ServerPlaceHandler;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import com.dotartmod.DotArtMod;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 
 public class ModNetwork {
+    private static final String PROTOCOL_VERSION = "1.0.0";
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation(DotArtMod.MODID, "main"),
+            () -> PROTOCOL_VERSION,
+            PROTOCOL_VERSION::equals,
+            PROTOCOL_VERSION::equals
+    );
 
-    public static void register(final RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("1.0.0");
+    private static int packetId = 0;
+    private static int nextId() {
+        return packetId++;
+    }
 
-        // PlaceBlocksPacket の登録
-        registrar.playToServer(
-                PlaceBlocksPacket.TYPE,
-                PlaceBlocksPacket.STREAM_CODEC,
-                (packet, ctx) -> ServerPlaceHandler.handlePlaceBlocks(packet, ctx));
+    public static void register() {
+        CHANNEL.registerMessage(
+                nextId(),
+                PlaceBlocksPacket.class,
+                PlaceBlocksPacket::encode,
+                PlaceBlocksPacket::decode,
+                PlaceBlocksPacket::handle
+        );
 
-        // GenerateMapPacket の登録 ← 追加
-        registrar.playToServer(
-                GenerateMapPacket.TYPE,
-                GenerateMapPacket.CODEC,
-                GenerateMapPacket::handle);
+        CHANNEL.registerMessage(
+                nextId(),
+                GenerateMapPacket.class,
+                GenerateMapPacket::encode,
+                GenerateMapPacket::decode,
+                GenerateMapPacket::handle
+        );
+    }
+
+    public static SimpleChannel getChannel() {
+        return CHANNEL;
     }
 }

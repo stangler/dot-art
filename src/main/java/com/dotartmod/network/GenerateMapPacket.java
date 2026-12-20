@@ -1,59 +1,52 @@
 package com.dotartmod.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MapItem;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.network.NetworkEvent;
 
-public record GenerateMapPacket(byte[] colors) implements CustomPacketPayload {
+import java.util.function.Supplier;
 
-    public static final Identifier ID = Identifier.fromNamespaceAndPath("dotartmod", "generate_map");
-    public static final Type<GenerateMapPacket> TYPE = new Type<>(ID);
+public class GenerateMapPacket {
+    private final byte[] colors;
 
-    public static final StreamCodec<FriendlyByteBuf, GenerateMapPacket> CODEC = StreamCodec.of(
-            (buf, pkt) -> buf.writeByteArray(pkt.colors()),
-            buf -> new GenerateMapPacket(buf.readByteArray()));
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public GenerateMapPacket(byte[] colors) {
+        this.colors = colors;
     }
 
-    public static void handle(GenerateMapPacket packet, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            ServerPlayer player = (ServerPlayer) ctx.player();
-            ServerLevel level = (ServerLevel) player.level();
+    public byte[] colors() {
+        return colors;
+    }
 
-            System.out.println("[DotArt][Server] GenerateMapPacket received");
+    public static void encode(GenerateMapPacket packet, FriendlyByteBuf buf) {
+        buf.writeByteArray(packet.colors);
+    }
 
-            ItemStack mapStack = net.minecraft.world.item.MapItem.create(
-                    level,
-                    player.getBlockX(),
-                    player.getBlockZ(),
-                    (byte) 0,
-                    false,
-                    false);
+    public static GenerateMapPacket decode(FriendlyByteBuf buf) {
+        return new GenerateMapPacket(buf.readByteArray());
+    }
 
-            MapItemSavedData mapData = net.minecraft.world.item.MapItem.getSavedData(mapStack, level);
+    public static void handle(GenerateMapPacket packet, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            ServerPlayer player = ctx.get().getSender();
+            if (player == null) {
+                return;
+            }
+            ServerLevel level = player.serverLevel();
+
+            ItemStack mapStack = MapItem.create(level, player.getBlockX(), player.getBlockZ(), (byte) 0, false, false);
+            MapItemSavedData mapData = MapItem.getSavedData(mapStack, level);
             if (mapData == null) {
                 System.out.println("[DotArt][Server] ERROR: mapData is null!");
                 return;
             }
 
-            try {
-                var field = MapItemSavedData.class.getDeclaredField("locked");
-                field.setAccessible(true);
-                field.set(mapData, true);
-                System.out.println("[DotArt][Server] locked = true (via reflection)");
-            } catch (Exception e) {
-                System.out.println("[DotArt][Server] Could not lock map: " + e.getMessage());
-            }
+            MapItem.lockMap(level, mapStack);
+            System.out.println("[DotArt][Server] Map locked via MapItem.lockMap");
 
             byte[] colors = packet.colors();
             System.arraycopy(colors, 0, mapData.colors, 0, Math.min(colors.length, mapData.colors.length));
@@ -70,5 +63,6 @@ public record GenerateMapPacket(byte[] colors) implements CustomPacketPayload {
                 System.out.println("[DotArt][Server] Map added to inventory successfully!");
             }
         });
+        ctx.get().setPacketHandled(true);
     }
 }

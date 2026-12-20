@@ -11,7 +11,7 @@
     "S": { "item": "minecraft:stick" }
   },
   "result": {
-    "id": "dotartmod:dot_art_wand",
+    "item": "dotartmod:dot_art_wand",
     "count": 1
   }
 }

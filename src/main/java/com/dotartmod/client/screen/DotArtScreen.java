@@ -1,22 +1,23 @@
 package com.dotartmod.client.screen;
 
 import com.dotartmod.network.GenerateMapPacket;
+import com.dotartmod.network.ModNetwork;
 import com.dotartmod.network.PlaceBlocksPacket;
 import com.dotartmod.util.BlockPalette;
 import com.dotartmod.util.DitheringEngine;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import com.mojang.datafixers.util.Pair;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.imageio.ImageIO;
-import java.awt.Graphics2D;
-import java.awt.Image;
 import java.awt.geom.AffineTransform;
 import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
@@ -29,7 +30,7 @@ public class DotArtScreen extends Screen {
     private EditBox pathEdit;
     private AbstractSliderButton sizeSlider;
     private int artSize = 32;
-    private Identifier[][] blockGrid;
+    private ResourceLocation[][] blockGrid;
     private int[][] colorPreview;
     private BufferedImage sourceImage;
     private int gridW;
@@ -71,7 +72,7 @@ public class DotArtScreen extends Screen {
 
             @Override
             protected void applyValue() {
-                artSize = Math.clamp((int) (this.value * (MAX_SIZE - MIN_SIZE) + MIN_SIZE), MIN_SIZE, MAX_SIZE);
+                artSize = Mth.clamp((int) (this.value * (MAX_SIZE - MIN_SIZE) + MIN_SIZE), MIN_SIZE, MAX_SIZE);
                 if (sourceImage != null) {
                     processSourceImage();
                 }
@@ -100,8 +101,7 @@ public class DotArtScreen extends Screen {
                     };
                     btn.setMessage(Component.translatable("gui.dotartmod.mode", placementMode.name()));
                 })
-                .pos(this.width / 2 - 100, 130)
-                .size(100, 20)
+                .bounds(this.width / 2 - 100, 130, 100, 20)
                 .build();
         this.addRenderableWidget(modeToggleButton);
 
@@ -111,8 +111,7 @@ public class DotArtScreen extends Screen {
                     useBackgroundColor = !useBackgroundColor;
                     btn.setMessage(Component.translatable("gui.dotartmod.background", Component.translatable(useBackgroundColor ? "gui.dotartmod.on" : "gui.dotartmod.off")));
                 })
-                .pos(this.width / 2 + 5, 130)
-                .size(95, 20)
+                .bounds(this.width / 2 + 5, 130, 95, 20)
                 .build();
         this.addRenderableWidget(backgroundToggleButton);
 
@@ -127,8 +126,7 @@ public class DotArtScreen extends Screen {
                         backgroundColor = 0xFF808080;
                     }
                 })
-                .pos(this.width / 2 - 100, 155)
-                .size(200, 20)
+                .bounds(this.width / 2 - 100, 155, 200, 20)
                 .build();
         this.addRenderableWidget(backgroundColorButton);
     }
@@ -179,7 +177,7 @@ public class DotArtScreen extends Screen {
 
         DitheringEngine.applyFloydSteinberg(scaled);
 
-        this.blockGrid = new Identifier[gridH][gridW];
+        this.blockGrid = new ResourceLocation[gridH][gridW];
         this.colorPreview = new int[gridH][gridW];
 
         for (int y = 0; y < gridH; y++) {
@@ -213,17 +211,17 @@ public class DotArtScreen extends Screen {
             return;
         }
 
-        List<Pair<net.minecraft.core.BlockPos, Identifier>> allBlocks = new ArrayList<>();
-        net.minecraft.core.BlockPos playerPos = this.minecraft.player.blockPosition();
-        net.minecraft.core.BlockPos startPos = playerPos.relative(this.minecraft.player.getDirection(), 5);
+        List<Pair<BlockPos, ResourceLocation>> allBlocks = new ArrayList<>();
+        BlockPos playerPos = this.minecraft.player.blockPosition();
+        BlockPos startPos = playerPos.relative(this.minecraft.player.getDirection(), 5);
 
         for (int y = 0; y < gridH; y++) {
             for (int x = 0; x < gridW; x++) {
-                net.minecraft.core.BlockPos pos;
+                BlockPos pos;
 
                 if (placementMode == PlacementMode.WALL) {
                     int yOffset = gridH - 1 - y;
-                    pos = new net.minecraft.core.BlockPos(
+                    pos = new BlockPos(
                             startPos.getX()
                                     + this.minecraft.player.getDirection().getClockWise().getStepX() * (x - gridW / 2),
                             playerPos.getY() + yOffset,
@@ -247,11 +245,11 @@ public class DotArtScreen extends Screen {
             int batchSize = 200;
             for (int i = 0; i < allBlocks.size(); i += batchSize) {
                 int end = Math.min(i + batchSize, allBlocks.size());
-                List<Pair<net.minecraft.core.BlockPos, Identifier>> subList = new ArrayList<>(
+                List<Pair<BlockPos, ResourceLocation>> subList = new ArrayList<>(
                         allBlocks.subList(i, end));
 
                 if (this.minecraft.getConnection() != null) {
-                    ClientPacketDistributor.sendToServer(
+                    ModNetwork.getChannel().sendToServer(
                             new PlaceBlocksPacket(subList, useBackgroundColor, backgroundColor));
                 }
             }
@@ -269,10 +267,10 @@ public class DotArtScreen extends Screen {
 
         byte bgColorByte = 0;
         if (useBackgroundColor) {
-            Identifier bgBlock = BlockPalette.getNearestBlock(backgroundColor);
+            ResourceLocation bgBlock = BlockPalette.getNearestBlock(backgroundColor);
             if (bgBlock != null) {
                 bgColorByte = getMapColorFromBlock(bgBlock);
-                System.out.println("[DotArt] Background block: " + bgBlock + " → mapColor: " + bgColorByte);
+                System.out.println("[DotArt] Background block: " + bgBlock + " -> mapColor: " + bgColorByte);
             }
         }
 
@@ -286,7 +284,7 @@ public class DotArtScreen extends Screen {
                 int gy = y - oy;
                 byte color;
                 if (gx >= 0 && gx < gridW && gy >= 0 && gy < gridH) {
-                    Identifier blockId = blockGrid[gy][gx];
+                    ResourceLocation blockId = blockGrid[gy][gx];
                     if (blockId != null) {
                         color = getMapColorFromBlock(blockId);
                     } else if (useBackgroundColor) {
@@ -304,14 +302,14 @@ public class DotArtScreen extends Screen {
         System.out.println("[DotArt] Sending GenerateMapPacket to server");
 
         if (this.minecraft.getConnection() != null) {
-            ClientPacketDistributor.sendToServer(new GenerateMapPacket(colors));
+            ModNetwork.getChannel().sendToServer(new GenerateMapPacket(colors));
         }
 
         this.onClose();
     }
 
-    private byte getMapColorFromBlock(Identifier blockId) {
-        var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(blockId);
+    private byte getMapColorFromBlock(ResourceLocation blockId) {
+        var block = ForgeRegistries.BLOCKS.getValue(blockId);
         if (block == null)
             return 0;
         try {
@@ -325,15 +323,14 @@ public class DotArtScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor gfx) {
-        gfx.fill(0, 0, this.width, this.height, 0xC0101018);
+    public void renderBackground(GuiGraphics guiGraphics) {
+        guiGraphics.fill(0, 0, this.width, this.height, 0xC0101018);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gfx) {
-        this.extractBackground(gfx);
-
-        super.extractRenderState(gfx);
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        this.renderBackground(guiGraphics);
+        super.render(guiGraphics, mouseX, mouseY, partialTicks);
 
         if (colorPreview != null) {
             int startY = 160;
@@ -343,13 +340,13 @@ public class DotArtScreen extends Screen {
             for (int y = 0; y < gridH; y++) {
                 for (int x = 0; x < gridW; x++) {
                     if (useBackgroundColor) {
-                        gfx.fill(
+                        guiGraphics.fill(
                                 startX + x * previewScale, startY + y * previewScale,
                                 startX + (x + 1) * previewScale, startY + (y + 1) * previewScale,
                                 backgroundColor);
                     }
                     if (colorPreview[y][x] != 0) {
-                        gfx.fill(
+                        guiGraphics.fill(
                                 startX + x * previewScale, startY + y * previewScale,
                                 startX + (x + 1) * previewScale, startY + (y + 1) * previewScale,
                                 colorPreview[y][x]);
@@ -357,7 +354,7 @@ public class DotArtScreen extends Screen {
                 }
             }
 
-            gfx.centeredText(this.font, Component.translatable("gui.dotartmod.previewing").getString(), this.width / 2, startY + gridH * previewScale + 5, 0x00FF00);
+            guiGraphics.drawCenteredString(this.font, Component.translatable("gui.dotartmod.previewing"), this.width / 2, startY + gridH * previewScale + 5, 0x00FF00);
         }
     }
 

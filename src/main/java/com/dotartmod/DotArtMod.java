@@ -6,34 +6,46 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
 @Mod("dotartmod")
 public class DotArtMod {
 
     public static final String MODID = "dotartmod";
 
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
 
-    public static final DeferredItem<Item> DOT_ART_WAND = ITEMS.registerItem("dot_art_wand",
-            props -> new DotArtWandItem(props.stacksTo(1)));
+    public static final RegistryObject<Item> DOT_ART_WAND = ITEMS.register("dot_art_wand",
+            () -> new DotArtWandItem(new Item.Properties().stacksTo(1)));
 
-    public DotArtMod(IEventBus modEventBus) {
+    public DotArtMod() {
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+
         ITEMS.register(modEventBus);
 
-        modEventBus.addListener(this::registerNetwork);
+        modEventBus.addListener(this::commonSetup);
+        modEventBus.addListener(this::addCreative);
 
-        NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
+        MinecraftForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
     }
 
-    private void registerNetwork(final RegisterPayloadHandlersEvent event) {
-        ModNetwork.register(event);
+    private void commonSetup(final FMLCommonSetupEvent event) {
+        ModNetwork.register();
+    }
+
+    private void addCreative(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(DOT_ART_WAND);
+        }
     }
 
     private void onPlayerLoggedIn(final PlayerEvent.PlayerLoggedInEvent event) {

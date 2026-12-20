@@ -1,54 +1,54 @@
 package com.dotartmod.util;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.Map;
 
 public class BlockPalette {
-    public static final Map<Integer, Identifier> BLOCK_COLORS = new HashMap<>();
+    public static final Map<Integer, ResourceLocation> BLOCK_COLORS = new HashMap<>();
 
     static {
         // Wool
-        BLOCK_COLORS.put(0xFFFFFFFF, Identifier.fromNamespaceAndPath("minecraft", "white_wool"));
-        BLOCK_COLORS.put(0xFFD97B33, Identifier.fromNamespaceAndPath("minecraft", "orange_wool"));
-        BLOCK_COLORS.put(0xFFB350BC, Identifier.fromNamespaceAndPath("minecraft", "magenta_wool"));
-        BLOCK_COLORS.put(0xFF6689D3, Identifier.fromNamespaceAndPath("minecraft", "light_blue_wool"));
-        BLOCK_COLORS.put(0xFFE6E644, Identifier.fromNamespaceAndPath("minecraft", "yellow_wool"));
-        BLOCK_COLORS.put(0xFF7FCC19, Identifier.fromNamespaceAndPath("minecraft", "lime_wool"));
-        BLOCK_COLORS.put(0xFFF27FA5, Identifier.fromNamespaceAndPath("minecraft", "pink_wool"));
-        BLOCK_COLORS.put(0xFF4C4C4C, Identifier.fromNamespaceAndPath("minecraft", "gray_wool"));
-        BLOCK_COLORS.put(0xFF999999, Identifier.fromNamespaceAndPath("minecraft", "light_gray_wool"));
-        BLOCK_COLORS.put(0xFF4C7F99, Identifier.fromNamespaceAndPath("minecraft", "cyan_wool"));
-        BLOCK_COLORS.put(0xFF7F3FB2, Identifier.fromNamespaceAndPath("minecraft", "purple_wool"));
-        BLOCK_COLORS.put(0xFF334CB2, Identifier.fromNamespaceAndPath("minecraft", "blue_wool"));
-        BLOCK_COLORS.put(0xFF664C33, Identifier.fromNamespaceAndPath("minecraft", "brown_wool"));
-        BLOCK_COLORS.put(0xFF667F33, Identifier.fromNamespaceAndPath("minecraft", "green_wool"));
-        BLOCK_COLORS.put(0xFF993333, Identifier.fromNamespaceAndPath("minecraft", "red_wool"));
-        BLOCK_COLORS.put(0xFF191919, Identifier.fromNamespaceAndPath("minecraft", "black_wool"));
+        BLOCK_COLORS.put(0xFFFFFFFF, new ResourceLocation("minecraft", "white_wool"));
+        BLOCK_COLORS.put(0xFFD97B33, new ResourceLocation("minecraft", "orange_wool"));
+        BLOCK_COLORS.put(0xFFB350BC, new ResourceLocation("minecraft", "magenta_wool"));
+        BLOCK_COLORS.put(0xFF6689D3, new ResourceLocation("minecraft", "light_blue_wool"));
+        BLOCK_COLORS.put(0xFFE6E644, new ResourceLocation("minecraft", "yellow_wool"));
+        BLOCK_COLORS.put(0xFF7FCC19, new ResourceLocation("minecraft", "lime_wool"));
+        BLOCK_COLORS.put(0xFFF27FA5, new ResourceLocation("minecraft", "pink_wool"));
+        BLOCK_COLORS.put(0xFF4C4C4C, new ResourceLocation("minecraft", "gray_wool"));
+        BLOCK_COLORS.put(0xFF999999, new ResourceLocation("minecraft", "light_gray_wool"));
+        BLOCK_COLORS.put(0xFF4C7F99, new ResourceLocation("minecraft", "cyan_wool"));
+        BLOCK_COLORS.put(0xFF7F3FB2, new ResourceLocation("minecraft", "purple_wool"));
+        BLOCK_COLORS.put(0xFF334CB2, new ResourceLocation("minecraft", "blue_wool"));
+        BLOCK_COLORS.put(0xFF664C33, new ResourceLocation("minecraft", "brown_wool"));
+        BLOCK_COLORS.put(0xFF667F33, new ResourceLocation("minecraft", "green_wool"));
+        BLOCK_COLORS.put(0xFF993333, new ResourceLocation("minecraft", "red_wool"));
+        BLOCK_COLORS.put(0xFF191919, new ResourceLocation("minecraft", "black_wool"));
 
         // Concrete
-        BLOCK_COLORS.put(0xFFCFD5D6, Identifier.fromNamespaceAndPath("minecraft", "white_concrete"));
-        BLOCK_COLORS.put(0xFFE06101, Identifier.fromNamespaceAndPath("minecraft", "orange_concrete"));
-        BLOCK_COLORS.put(0xFFA9309F, Identifier.fromNamespaceAndPath("minecraft", "magenta_concrete"));
-        BLOCK_COLORS.put(0xFF2489C7, Identifier.fromNamespaceAndPath("minecraft", "light_blue_concrete"));
-        BLOCK_COLORS.put(0xFFF1AF15, Identifier.fromNamespaceAndPath("minecraft", "yellow_concrete"));
-        BLOCK_COLORS.put(0xFF5EA818, Identifier.fromNamespaceAndPath("minecraft", "lime_concrete"));
-        BLOCK_COLORS.put(0xFFD5658E, Identifier.fromNamespaceAndPath("minecraft", "pink_concrete"));
-        BLOCK_COLORS.put(0xFF373A3E, Identifier.fromNamespaceAndPath("minecraft", "gray_concrete"));
-        BLOCK_COLORS.put(0xFF7D7D73, Identifier.fromNamespaceAndPath("minecraft", "light_gray_concrete"));
-        BLOCK_COLORS.put(0xFF157788, Identifier.fromNamespaceAndPath("minecraft", "cyan_concrete"));
-        BLOCK_COLORS.put(0xFF641F9C, Identifier.fromNamespaceAndPath("minecraft", "purple_concrete"));
-        BLOCK_COLORS.put(0xFF2D2F8F, Identifier.fromNamespaceAndPath("minecraft", "blue_concrete"));
-        BLOCK_COLORS.put(0xFF603B1F, Identifier.fromNamespaceAndPath("minecraft", "brown_concrete"));
-        BLOCK_COLORS.put(0xFF495B24, Identifier.fromNamespaceAndPath("minecraft", "green_concrete"));
-        BLOCK_COLORS.put(0xFF8E2121, Identifier.fromNamespaceAndPath("minecraft", "red_concrete"));
-        BLOCK_COLORS.put(0xFF080A0F, Identifier.fromNamespaceAndPath("minecraft", "black_concrete"));
+        BLOCK_COLORS.put(0xFFCFD5D6, new ResourceLocation("minecraft", "white_concrete"));
+        BLOCK_COLORS.put(0xFFE06101, new ResourceLocation("minecraft", "orange_concrete"));
+        BLOCK_COLORS.put(0xFFA9309F, new ResourceLocation("minecraft", "magenta_concrete"));
+        BLOCK_COLORS.put(0xFF2489C7, new ResourceLocation("minecraft", "light_blue_concrete"));
+        BLOCK_COLORS.put(0xFFF1AF15, new ResourceLocation("minecraft", "yellow_concrete"));
+        BLOCK_COLORS.put(0xFF5EA818, new ResourceLocation("minecraft", "lime_concrete"));
+        BLOCK_COLORS.put(0xFFD5658E, new ResourceLocation("minecraft", "pink_concrete"));
+        BLOCK_COLORS.put(0xFF373A3E, new ResourceLocation("minecraft", "gray_concrete"));
+        BLOCK_COLORS.put(0xFF7D7D73, new ResourceLocation("minecraft", "light_gray_concrete"));
+        BLOCK_COLORS.put(0xFF157788, new ResourceLocation("minecraft", "cyan_concrete"));
+        BLOCK_COLORS.put(0xFF641F9C, new ResourceLocation("minecraft", "purple_concrete"));
+        BLOCK_COLORS.put(0xFF2D2F8F, new ResourceLocation("minecraft", "blue_concrete"));
+        BLOCK_COLORS.put(0xFF603B1F, new ResourceLocation("minecraft", "brown_concrete"));
+        BLOCK_COLORS.put(0xFF495B24, new ResourceLocation("minecraft", "green_concrete"));
+        BLOCK_COLORS.put(0xFF8E2121, new ResourceLocation("minecraft", "red_concrete"));
+        BLOCK_COLORS.put(0xFF080A0F, new ResourceLocation("minecraft", "black_concrete"));
     }
 
-    public static Identifier getNearestBlock(int color) {
-        Identifier nearest = null;
+    public static ResourceLocation getNearestBlock(int color) {
+        ResourceLocation nearest = null;
         double minDistance = Double.MAX_VALUE;
-        for (Map.Entry<Integer, Identifier> entry : BLOCK_COLORS.entrySet()) {
+        for (Map.Entry<Integer, ResourceLocation> entry : BLOCK_COLORS.entrySet()) {
             double dist = getColorDistance(color, entry.getKey());
             if (dist < minDistance) {
                 minDistance = dist;
