@@ -17,6 +17,8 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.geom.AffineTransform;
+import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -169,11 +171,11 @@ public class DotArtScreen extends Screen {
             this.gridW = Math.max(1, (int) Math.round(artSize * (double) w / h));
         }
 
-        BufferedImage scaled = new BufferedImage(gridW, gridH, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = scaled.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.drawImage(this.sourceImage, 0, 0, gridW, gridH, null);
-        g.dispose();
+        AffineTransform at = AffineTransform.getScaleInstance((double) gridW / w, (double) gridH / h);
+        AffineTransformOp op = new AffineTransformOp(at, new java.awt.RenderingHints(
+                java.awt.RenderingHints.KEY_INTERPOLATION,
+                java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC));
+        BufferedImage scaled = op.filter(this.sourceImage, new BufferedImage(gridW, gridH, BufferedImage.TYPE_INT_ARGB));
 
         DitheringEngine.applyFloydSteinberg(scaled);
 
