@@ -21,6 +21,7 @@ Featuring advanced color matching and chunked packet sending that stays stable e
 - 🧭 **Placement modes**: Switch between vertical wall, horizontal floor, and map item from the GUI.
 - 🗺 **Map art mode**: Generates a map item with your image directly in your inventory. Just hold it to see the art.
 - 🎨 **Optional background**: Choose a black, white or gray background, or leave it fully transparent.
+- 🌐 **Localized GUI**: The GUI and item tooltip follow your game language. **English** and **日本語 (Japanese)** are supported; other languages fall back to English.
 
 ---
 
@@ -60,7 +61,7 @@ Hold the wand and **right-click** in the air to open the settings screen.
 
 ### 3. Load an image
 
-Enter the absolute path of an image and press **"読み込み & プレビュー" (Load & Preview)**.
+Enter the absolute path of an image and press **"Load & Preview"**.
 
 Example (Windows): `C:\Users\user\Pictures\pikachu.png`
 
@@ -89,7 +90,7 @@ Use the **Mode** button at the top of the GUI.
 
 ### 7. Preview and place
 
-Check the pixel art shown at the bottom of the screen, then press **"設置開始" (Start Placement)**.
+Check the pixel art shown at the bottom of the screen, then press **"Start Placement"**.
 
 - **WALL / FLOOR**: Placement starts 5 blocks in front of the player.
 - **MAP**: The map item is added to your inventory. Hold it to view the image.
@@ -138,6 +139,10 @@ src/main/java/com/dotartmod/
 │   └── BackgroundPalette.java     ← Background color → block mapping
 └── item/
     └── DotArtWandItem.java        ← Wand item (right-click opens the GUI)
+
+src/main/resources/assets/dotartmod/lang/
+├── en_us.json                     ← English strings (default)
+└── ja_jp.json                     ← Japanese strings
 ```
 
 ---
@@ -176,6 +181,7 @@ Each block's map color (`MapColor`) is computed as `colorId * 4 + 2` (shade 2 = 
 - [x] **Map art mode** 🗺
 - [x] **Auto-give wand on login**
 - [x] **Size setting fix** (aspect ratio preserved, 1:1 MAP placement, instant slider update)
+- [x] **GUI localization** (English / Japanese)
 - [ ] Undo placement
 - [ ] Required block count and type list
 
@@ -207,6 +213,7 @@ MIT License
 - 🧭 **設置方向モード**: 壁状（垂直）・床状（水平）・マップアイテムの3種類をGUIから切り替え可能。
 - 🗺 **マップアートモード**: 画像をドットアート化したマップアイテムをインベントリに直接生成。手に持つだけで画像が表示される。
 - 🎨 **背景色あり／なしの選択**: 背景に黒・白・灰色を敷くか、完全に透過にするかをGUIから切り替え可能。
+- 🌐 **GUI多言語対応**: GUIとアイテムのツールチップがゲーム内の言語設定に追従。**English** と **日本語** に対応（その他の言語は英語表示）。
 
 ## 📋 動作環境
 
@@ -226,7 +233,7 @@ MIT License
 
 1. **杖を入手**: ワールド参加時に自動配布されます。手動の場合はクリエイティブタブ、または `/give @s dotartmod:dot_art_wand`。
 2. **GUIを開く**: 杖を持って空中で右クリック。
-3. **画像を読み込む**: 画像の絶対パスを入力し「読み込み & プレビュー」を押す。例（Windows）：`C:\Users\user\Pictures\pikachu.png`
+3. **画像を読み込む**: 画像の絶対パスを入力し「読み込み & プレビュー」（英語表示では「Load & Preview」）を押す。例（Windows）：`C:\Users\user\Pictures\pikachu.png`
 4. **サイズを指定**: スライダーで**長辺のブロック数**（16〜128）を指定。短辺は元画像の縦横比から自動計算されます。読み込み後にスライダーを動かすと、ボタンを押し直さなくてもプレビューが即時更新されます。
 5. **設置方向モードを選択**: 「Mode」ボタンで切り替え。
    - **WALL**: 向いている方向に対して垂直な壁状に設置
@@ -260,6 +267,7 @@ Java 25 が必要です（Gradle toolchainが自動で解決します）。
 - [x] パケット分割送信 / ディザリング / プレビュー / 壁・床切替 / 128×128対応 / 背景色選択
 - [x] マップアートモード / ログイン時自動配布
 - [x] サイズ指定の反映修正（縦横比維持・MAP等倍配置・スライダー即時反映）
+- [x] GUI多言語対応（English / 日本語）
 - [ ] Undo（設置取り消し）機能
 - [ ] 必要なブロック数と種類のリスト表示機能
 
