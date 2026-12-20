@@ -1,3 +1,17 @@
 {
-  "item.dotartmod.dot_art_wand": "ドットアートの杖"
+  "item.dotartmod.dot_art_wand": "ドットアートの杖",
+  "gui.dotartmod.title": "ドットアート生成",
+  "gui.dotartmod.image_path": "画像パス",
+  "gui.dotartmod.size": "サイズ: %s",
+  "gui.dotartmod.load_preview": "読み込み & プレビュー",
+  "gui.dotartmod.place": "設置開始",
+  "gui.dotartmod.mode": "Mode: %s",
+  "gui.dotartmod.background": "背景色: %s",
+  "gui.dotartmod.on": "ON",
+  "gui.dotartmod.off": "OFF",
+  "gui.dotartmod.background_color": "背景色選択",
+  "gui.dotartmod.previewing": "プレビュー表示中",
+  "tooltip.dotartmod.dot_art_wand.1": "§a右クリック§r でドットアート画面を開く",
+  "tooltip.dotartmod.dot_art_wand.2": "§7画像を選ぶだけで自動でブロックを設置！",
+  "tooltip.dotartmod.dot_art_wand.3": "§7サバイバルでも使えます"
 }

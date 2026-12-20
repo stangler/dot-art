@@ -1,3 +1,17 @@
 {
-  "item.dotartmod.dot_art_wand": "Dot Art Wand"
+  "item.dotartmod.dot_art_wand": "Dot Art Wand",
+  "gui.dotartmod.title": "Dot Art Generator",
+  "gui.dotartmod.image_path": "Image path",
+  "gui.dotartmod.size": "Size: %s",
+  "gui.dotartmod.load_preview": "Load & Preview",
+  "gui.dotartmod.place": "Start Placement",
+  "gui.dotartmod.mode": "Mode: %s",
+  "gui.dotartmod.background": "Background: %s",
+  "gui.dotartmod.on": "ON",
+  "gui.dotartmod.off": "OFF",
+  "gui.dotartmod.background_color": "Select Background Color",
+  "gui.dotartmod.previewing": "Previewing",
+  "tooltip.dotartmod.dot_art_wand.1": "§aRight-click§r to open the Dot Art screen",
+  "tooltip.dotartmod.dot_art_wand.2": "§7Just pick an image and blocks are placed automatically!",
+  "tooltip.dotartmod.dot_art_wand.3": "§7Works in survival too"
 }

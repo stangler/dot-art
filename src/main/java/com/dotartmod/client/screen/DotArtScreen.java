@@ -51,20 +51,20 @@ public class DotArtScreen extends Screen {
     private Button backgroundColorButton;
 
     public DotArtScreen() {
-        super(Component.literal("ドットアート生成"));
+        super(Component.translatable("gui.dotartmod.title"));
     }
 
     @Override
     protected void init() {
-        this.pathEdit = new EditBox(this.font, this.width / 2 - 100, 30, 200, 20, Component.literal("画像パス"));
+        this.pathEdit = new EditBox(this.font, this.width / 2 - 100, 30, 200, 20, Component.translatable("gui.dotartmod.image_path"));
         this.pathEdit.setMaxLength(512);
         this.addRenderableWidget(this.pathEdit);
 
         this.sizeSlider = new AbstractSliderButton(this.width / 2 - 100, 55, 200, 20,
-                Component.literal("サイズ: " + artSize), (double) (artSize - MIN_SIZE) / (MAX_SIZE - MIN_SIZE)) {
+                Component.translatable("gui.dotartmod.size", artSize), (double) (artSize - MIN_SIZE) / (MAX_SIZE - MIN_SIZE)) {
             @Override
             protected void updateMessage() {
-                this.setMessage(Component.literal("サイズ: " + artSize));
+                this.setMessage(Component.translatable("gui.dotartmod.size", artSize));
             }
 
             @Override
@@ -77,26 +77,26 @@ public class DotArtScreen extends Screen {
         };
         this.addRenderableWidget(this.sizeSlider);
 
-        this.addRenderableWidget(Button.builder(Component.literal("読み込み & プレビュー"), button -> {
+        this.addRenderableWidget(Button.builder(Component.translatable("gui.dotartmod.load_preview"), button -> {
             System.out.println("[DotArt] Load button clicked");
             loadAndProcess(pathEdit.getValue());
         }).bounds(this.width / 2 - 100, 80, 200, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("設置開始"), button -> {
+        this.addRenderableWidget(Button.builder(Component.translatable("gui.dotartmod.place"), button -> {
             System.out.println("[DotArt] Start placement clicked");
             System.out.println("[DotArt] blockGrid = " + (blockGrid != null));
             sendPlacementPackets();
         }).bounds(this.width / 2 - 100, 105, 200, 20).build());
 
         this.modeToggleButton = Button.builder(
-                Component.literal("Mode: " + placementMode.name()),
+                Component.translatable("gui.dotartmod.mode", placementMode.name()),
                 btn -> {
                     placementMode = switch (placementMode) {
                         case WALL -> PlacementMode.FLOOR;
                         case FLOOR -> PlacementMode.MAP;
                         case MAP -> PlacementMode.WALL;
                     };
-                    btn.setMessage(Component.literal("Mode: " + placementMode.name()));
+                    btn.setMessage(Component.translatable("gui.dotartmod.mode", placementMode.name()));
                 })
                 .pos(this.width / 2 - 100, 130)
                 .size(100, 20)
@@ -104,10 +104,10 @@ public class DotArtScreen extends Screen {
         this.addRenderableWidget(modeToggleButton);
 
         this.backgroundToggleButton = Button.builder(
-                Component.literal("背景色: " + (useBackgroundColor ? "ON" : "OFF")),
+                Component.translatable("gui.dotartmod.background", Component.translatable(useBackgroundColor ? "gui.dotartmod.on" : "gui.dotartmod.off")),
                 btn -> {
                     useBackgroundColor = !useBackgroundColor;
-                    btn.setMessage(Component.literal("背景色: " + (useBackgroundColor ? "ON" : "OFF")));
+                    btn.setMessage(Component.translatable("gui.dotartmod.background", Component.translatable(useBackgroundColor ? "gui.dotartmod.on" : "gui.dotartmod.off")));
                 })
                 .pos(this.width / 2 + 5, 130)
                 .size(95, 20)
@@ -115,7 +115,7 @@ public class DotArtScreen extends Screen {
         this.addRenderableWidget(backgroundToggleButton);
 
         this.backgroundColorButton = Button.builder(
-                Component.literal("背景色選択"),
+                Component.translatable("gui.dotartmod.background_color"),
                 btn -> {
                     if (backgroundColor == 0xFF808080) {
                         backgroundColor = 0xFF000000;
@@ -355,7 +355,7 @@ public class DotArtScreen extends Screen {
                 }
             }
 
-            gfx.centeredText(this.font, "プレビュー表示中", this.width / 2, startY + gridH * previewScale + 5, 0x00FF00);
+            gfx.centeredText(this.font, Component.translatable("gui.dotartmod.previewing").getString(), this.width / 2, startY + gridH * previewScale + 5, 0x00FF00);
         }
     }
 

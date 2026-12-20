@@ -37,8 +37,8 @@ public class DotArtWandItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
-        tooltip.accept(Component.literal("§a右クリック§r でドットアート画面を開く"));
-        tooltip.accept(Component.literal("§7画像を選ぶだけで自動でブロックを設置！"));
-        tooltip.accept(Component.literal("§7サバイバルでも使えます"));
+        tooltip.accept(Component.translatable("tooltip.dotartmod.dot_art_wand.1"));
+        tooltip.accept(Component.translatable("tooltip.dotartmod.dot_art_wand.2"));
+        tooltip.accept(Component.translatable("tooltip.dotartmod.dot_art_wand.3"));
     }
 }
