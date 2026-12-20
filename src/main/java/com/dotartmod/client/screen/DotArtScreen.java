@@ -153,47 +153,6 @@ public class DotArtScreen extends Screen {
         }
     }
 
-    private BufferedImage scaleProgressive(BufferedImage src, int tw, int th) {
-        int w = src.getWidth();
-        int h = src.getHeight();
-
-        if (w <= tw || h <= th) {
-            BufferedImage scaled = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = scaled.createGraphics();
-            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g.drawImage(src, 0, 0, tw, th, null);
-            g.dispose();
-            return scaled;
-        }
-
-        BufferedImage current = src;
-        if (current.getType() != BufferedImage.TYPE_INT_ARGB) {
-            BufferedImage tmp = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = tmp.createGraphics();
-            g.drawImage(current, 0, 0, null);
-            g.dispose();
-            current = tmp;
-        }
-
-        while (w > tw * 2 && h > th * 2) {
-            w = Math.max(tw, w / 2);
-            h = Math.max(th, h / 2);
-            BufferedImage tmp = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = tmp.createGraphics();
-            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(current, 0, 0, w, h, null);
-            g.dispose();
-            current = tmp;
-        }
-
-        BufferedImage scaled = new BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = scaled.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.drawImage(current, 0, 0, tw, th, null);
-        g.dispose();
-        return scaled;
-    }
-
     private void processSourceImage() {
         if (this.sourceImage == null) {
             return;
@@ -210,7 +169,11 @@ public class DotArtScreen extends Screen {
             this.gridW = Math.max(1, (int) Math.round(artSize * (double) w / h));
         }
 
-        BufferedImage scaled = scaleProgressive(this.sourceImage, gridW, gridH);
+        BufferedImage scaled = new BufferedImage(gridW, gridH, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = scaled.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(this.sourceImage, 0, 0, gridW, gridH, null);
+        g.dispose();
 
         DitheringEngine.applyFloydSteinberg(scaled);
 
