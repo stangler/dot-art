@@ -29,6 +29,9 @@ public class DotArtScreen extends Screen {
     private int artSize = 32;
     private Identifier[][] blockGrid;
     private int[][] colorPreview;
+    private BufferedImage sourceImage;
+    private int gridW;
+    private int gridH;
 
     private static final int MIN_SIZE = 16;
     private static final int MAX_SIZE = 128;
@@ -67,6 +70,9 @@ public class DotArtScreen extends Screen {
             @Override
             protected void applyValue() {
                 artSize = Math.clamp((int) (this.value * (MAX_SIZE - MIN_SIZE) + MIN_SIZE), MIN_SIZE, MAX_SIZE);
+                if (sourceImage != null) {
+                    processSourceImage();
+                }
             }
         };
         this.addRenderableWidget(this.sizeSlider);
@@ -139,34 +145,55 @@ public class DotArtScreen extends Screen {
                 return;
             }
 
-            BufferedImage scaled = new BufferedImage(artSize, artSize, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = scaled.createGraphics();
-            g.drawImage(original.getScaledInstance(artSize, artSize, Image.SCALE_SMOOTH), 0, 0, null);
-            g.dispose();
-
-            DitheringEngine.applyFloydSteinberg(scaled);
-
-            this.blockGrid = new Identifier[artSize][artSize];
-            this.colorPreview = new int[artSize][artSize];
-
-            for (int y = 0; y < artSize; y++) {
-                for (int x = 0; x < artSize; x++) {
-                    int rgb = scaled.getRGB(x, y);
-                    if (((rgb >> 24) & 0xFF) >= 128) {
-                        this.blockGrid[y][x] = BlockPalette.getNearestBlock(rgb);
-                        this.colorPreview[y][x] = rgb;
-                    } else {
-                        this.blockGrid[y][x] = null;
-                        this.colorPreview[y][x] = 0;
-                    }
-                }
-            }
-
-            System.out.println("[DotArt] Image processed successfully");
+            this.sourceImage = original;
+            processSourceImage();
 
         } catch (IOException e) {
             e.printStackTrace();
         }
+    }
+
+    private void processSourceImage() {
+        if (this.sourceImage == null) {
+            return;
+        }
+
+        int w = this.sourceImage.getWidth();
+        int h = this.sourceImage.getHeight();
+
+        if (w >= h) {
+            this.gridW = artSize;
+            this.gridH = Math.max(1, (int) Math.round(artSize * (double) h / w));
+        } else {
+            this.gridH = artSize;
+            this.gridW = Math.max(1, (int) Math.round(artSize * (double) w / h));
+        }
+
+        BufferedImage scaled = new BufferedImage(gridW, gridH, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = scaled.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(this.sourceImage, 0, 0, gridW, gridH, null);
+        g.dispose();
+
+        DitheringEngine.applyFloydSteinberg(scaled);
+
+        this.blockGrid = new Identifier[gridH][gridW];
+        this.colorPreview = new int[gridH][gridW];
+
+        for (int y = 0; y < gridH; y++) {
+            for (int x = 0; x < gridW; x++) {
+                int rgb = scaled.getRGB(x, y);
+                if (((rgb >> 24) & 0xFF) >= 128) {
+                    this.blockGrid[y][x] = BlockPalette.getNearestBlock(rgb);
+                    this.colorPreview[y][x] = rgb;
+                } else {
+                    this.blockGrid[y][x] = null;
+                    this.colorPreview[y][x] = 0;
+                }
+            }
+        }
+
+        System.out.println("[DotArt] Image processed successfully");
     }
 
     private void sendPlacementPackets() {
@@ -188,18 +215,18 @@ public class DotArtScreen extends Screen {
         net.minecraft.core.BlockPos playerPos = this.minecraft.player.blockPosition();
         net.minecraft.core.BlockPos startPos = playerPos.relative(this.minecraft.player.getDirection(), 5);
 
-        for (int y = 0; y < artSize; y++) {
-            for (int x = 0; x < artSize; x++) {
+        for (int y = 0; y < gridH; y++) {
+            for (int x = 0; x < gridW; x++) {
                 net.minecraft.core.BlockPos pos;
 
                 if (placementMode == PlacementMode.WALL) {
-                    int yOffset = artSize - 1 - y;
+                    int yOffset = gridH - 1 - y;
                     pos = new net.minecraft.core.BlockPos(
                             startPos.getX()
-                                    + this.minecraft.player.getDirection().getClockWise().getStepX() * (x - artSize / 2),
+                                    + this.minecraft.player.getDirection().getClockWise().getStepX() * (x - gridW / 2),
                             playerPos.getY() + yOffset,
                             startPos.getZ()
-                                    + this.minecraft.player.getDirection().getClockWise().getStepZ() * (x - artSize / 2));
+                                    + this.minecraft.player.getDirection().getClockWise().getStepZ() * (x - gridW / 2));
                 } else {
                     pos = startPos.offset(x, 0, 0).relative(this.minecraft.player.getDirection(), y);
                 }
@@ -248,22 +275,26 @@ public class DotArtScreen extends Screen {
         }
 
         byte[] colors = new byte[128 * 128];
+        int ox = (128 - gridW) / 2;
+        int oy = (128 - gridH) / 2;
 
         for (int y = 0; y < 128; y++) {
             for (int x = 0; x < 128; x++) {
-                int srcX = x * artSize / 128;
-                int srcY = y * artSize / 128;
-                Identifier blockId = blockGrid[srcY][srcX];
-
+                int gx = x - ox;
+                int gy = y - oy;
                 byte color;
-                if (blockId != null) {
-                    color = getMapColorFromBlock(blockId);
-                } else if (useBackgroundColor) {
-                    color = bgColorByte;
+                if (gx >= 0 && gx < gridW && gy >= 0 && gy < gridH) {
+                    Identifier blockId = blockGrid[gy][gx];
+                    if (blockId != null) {
+                        color = getMapColorFromBlock(blockId);
+                    } else if (useBackgroundColor) {
+                        color = bgColorByte;
+                    } else {
+                        color = 0;
+                    }
                 } else {
-                    color = 0;
+                    color = useBackgroundColor ? bgColorByte : 0;
                 }
-
                 colors[x + y * 128] = color;
             }
         }
@@ -303,12 +334,12 @@ public class DotArtScreen extends Screen {
         super.extractRenderState(gfx);
 
         if (colorPreview != null) {
-            int startX = this.width / 2 - (artSize / 2);
             int startY = 160;
-            int previewScale = Math.max(1, (this.width / MAX_SIZE) / 2);
+            int previewScale = Math.max(1, Math.min((this.width - 20) / gridW, (this.height - startY - 30) / gridH));
+            int startX = this.width / 2 - gridW * previewScale / 2;
 
-            for (int y = 0; y < artSize; y++) {
-                for (int x = 0; x < artSize; x++) {
+            for (int y = 0; y < gridH; y++) {
+                for (int x = 0; x < gridW; x++) {
                     if (useBackgroundColor) {
                         gfx.fill(
                                 startX + x * previewScale, startY + y * previewScale,
@@ -324,7 +355,7 @@ public class DotArtScreen extends Screen {
                 }
             }
 
-            gfx.centeredText(this.font, "プレビュー表示中", this.width / 2, startY + artSize + 5, 0x00FF00);
+            gfx.centeredText(this.font, "プレビュー表示中", this.width / 2, startY + gridH * previewScale + 5, 0x00FF00);
         }
     }
 
