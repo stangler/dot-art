@@ -1,10 +1,12 @@
 # 🎮 DotArt Mod
 
 ### Minecraft Java Edition 26.4 × NeoForge 26.4.0.25-beta
+> This is the **NeoForge 26.4** branch (`main`). For Forge 1.20.1, see the [`forge-1.20.1`](https://github.com/stangler/dot-art-mod/tree/forge-1.20.1) branch.
 
 **English** | [日本語](#-日本語)
 
 Turn any image file into **block-based pixel art** in your Minecraft world, or into a **map item**, with just a few clicks.
+
 
 Featuring advanced color matching and chunked packet sending that stays stable even for very large builds.
 
@@ -222,6 +224,7 @@ MIT License
 | Java | 25 以上 |
 | Minecraft | 26.4 |
 | NeoForge | 26.4.0.25-beta |
+Forge 1.20.1版は [`forge-1.20.1` ブランチ](https://github.com/stangler/dot-art-mod/tree/forge-1.20.1) を見てください。
 
 ## 📦 インストール
 
