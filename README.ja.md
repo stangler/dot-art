@@ -9,7 +9,7 @@
 
 高度な色再現アルゴリズムと、大規模設置でも安定動作する分割パケット送信を備えています。
 
-> このブランチは **Forge 1.20.1 版**（`forge-1.20.1`）です。NeoForge 26.4 版は `main` ブランチを参照してください。
+> このブランチは **Forge 1.20.1 版**（`forge-1.20.1`）です。NeoForge 26.4 版は [`main` ブランチ](https://github.com/stangler/dot-art-mod/tree/main) を参照してください。
 
 ---
 
