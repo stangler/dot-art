@@ -224,6 +224,7 @@ MIT License
 | Java | 25 以上 |
 | Minecraft | 26.4 |
 | NeoForge | 26.4.0.25-beta |
+
 Forge 1.20.1版は [`forge-1.20.1` ブランチ](https://github.com/stangler/dot-art-mod/tree/forge-1.20.1) を見てください。
 
 ## 📦 インストール
