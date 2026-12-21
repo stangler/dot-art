@@ -39,14 +39,17 @@ public class GenerateMapPacket {
             ServerLevel level = player.serverLevel();
 
             ItemStack mapStack = MapItem.create(level, player.getBlockX(), player.getBlockZ(), (byte) 0, false, false);
+
+            // lockMap creates a locked copy under a NEW map id and rewrites the stack's map id.
+            // Colors must be written to the data fetched AFTER locking, not to the original data.
+            MapItem.lockMap(level, mapStack);
+            System.out.println("[DotArt][Server] Map locked via MapItem.lockMap");
+
             MapItemSavedData mapData = MapItem.getSavedData(mapStack, level);
             if (mapData == null) {
                 System.out.println("[DotArt][Server] ERROR: mapData is null!");
                 return;
             }
-
-            MapItem.lockMap(level, mapStack);
-            System.out.println("[DotArt][Server] Map locked via MapItem.lockMap");
 
             byte[] colors = packet.colors();
             System.arraycopy(colors, 0, mapData.colors, 0, Math.min(colors.length, mapData.colors.length));
