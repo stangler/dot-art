@@ -1,7 +1,7 @@
 # 🎮 DotArt Mod
 
 ### Minecraft Java Edition 26.4 × NeoForge 26.4.0.25-beta
-> This is the **NeoForge 26.4** branch (`main`). For Forge 1.20.1, see the [`forge-1.20.1`](https://github.com/stangler/dot-art-mod/tree/forge-1.20.1) branch.
+> This is the **NeoForge 26.4** branch (`main`). For Forge 1.20.1, see the [`forge-1.20.1`](https://github.com/stangler/dot-art/tree/forge-1.20.1) branch.
 
 **English** | [日本語](#-日本語)
 
@@ -153,7 +153,7 @@ src/main/resources/assets/dotartmod/lang/
 
 ### 1. Scaling
 
-The chosen size is the number of blocks on the **longest side**; the shorter side is derived from the image's aspect ratio (minimum 1). Downscaling uses Graphics2D **bicubic interpolation**.
+The chosen size is the number of blocks on the **longest side**; the shorter side is derived from the image's aspect ratio (minimum 1). Downscaling uses **bicubic interpolation**.
 
 - **WALL / FLOOR**: The resulting width × height area is placed as is.
 - **MAP**: Centered on the 128×128 map at 1:1 scale (no stretching). Outside the image is filled with the background color (if enabled) or left transparent.
@@ -225,7 +225,7 @@ MIT License
 | Minecraft | 26.4 |
 | NeoForge | 26.4.0.25-beta |
 
-Forge 1.20.1版は [`forge-1.20.1` ブランチ](https://github.com/stangler/dot-art-mod/tree/forge-1.20.1) を見てください。
+Forge 1.20.1版は [`forge-1.20.1` ブランチ](https://github.com/stangler/dot-art/tree/forge-1.20.1) を見てください。
 
 ## 📦 インストール
 
