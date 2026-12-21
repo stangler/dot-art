@@ -8,7 +8,7 @@ Turn any image file into **block-based pixel art** in your Minecraft world, or i
 
 Featuring advanced color matching and chunked packet sending that stays stable even for very large builds.
 
-> This is the **Forge 1.20.1** branch (`forge-1.20.1`). For NeoForge 26.4, see the `main` branch.
+> This is the **Forge 1.20.1** branch (`forge-1.20.1`). For NeoForge 26.4, see the[ `main`](https://github.com/stangler/dot-art-mod/tree/main) branch.
 
 ---
 
